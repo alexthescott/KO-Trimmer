@@ -18,6 +18,8 @@ import { TRIMMED_SUFFIX } from '../../fs/dragDropEntries';
 export class ProcessingView {
   element: HTMLElement;
   private fileTable = new FileTable({ preserveBitDepth: appState.settings.preserveBitDepth });
+  private heading: HTMLElement;
+  private progressBar: HTMLElement;
   private overallFill: HTMLElement;
   private statusLabel: HTMLElement;
   private logEl: HTMLElement;
@@ -37,20 +39,33 @@ export class ProcessingView {
     this.total = files.length;
 
     this.overallFill = h('div', { class: 'progress-bar-fill' });
-    this.statusLabel = h('p', {}, ['Processing files…']);
+    this.progressBar = h(
+      'div',
+      {
+        class: 'progress-bar',
+        role: 'progressbar',
+        'aria-label': 'Files processed',
+        'aria-valuemin': 0,
+        'aria-valuemax': this.total,
+        'aria-valuenow': 0,
+      },
+      [this.overallFill],
+    );
+    this.heading = h('h2', { tabindex: '-1' }, ['Processing']);
+    this.statusLabel = h('p', { role: 'status' }, ['Processing files…']);
     this.logEl = h('div', { class: 'log' });
 
     this.stopButton = h('button', { class: 'danger', onclick: () => this.handleStop() }, ['Stop processing']);
     this.closeButton = h('button', { disabled: true, onclick: () => this.onDone() }, ['Close']);
 
-    this.element = h('div', { class: 'main-column' }, [
+    this.element = h('main', { class: 'main-column' }, [
       h('div', { class: 'panel' }, [
-        h('h3', {}, ['Processing']),
+        this.heading,
         this.statusLabel,
-        h('div', { class: 'progress-bar' }, [this.overallFill]),
+        this.progressBar,
         this.fileTable.element,
         this.logEl,
-        h('div', { style: 'display:flex; gap:8px; margin-top:8px' }, [this.stopButton, this.closeButton]),
+        h('div', { class: 'button-row' }, [this.stopButton, this.closeButton]),
       ]),
     ]);
 
@@ -83,6 +98,12 @@ export class ProcessingView {
     this.logEl.scrollTop = this.logEl.scrollHeight;
     const pct = this.total > 0 ? (this.finishedCount / this.total) * 100 : 0;
     this.overallFill.style.width = `${pct}%`;
+    this.progressBar.setAttribute('aria-valuenow', String(this.finishedCount));
+  }
+
+  /** Moves focus here from the Process button, which the view change removed. */
+  focus(): void {
+    this.heading.focus();
   }
 
   private handleStop(): void {

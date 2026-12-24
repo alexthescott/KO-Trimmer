@@ -91,7 +91,7 @@ export class SettingsPanel {
       ),
     ]);
 
-    const checkboxes = h('div', { class: 'settings-grid', style: 'margin-top:12px' }, [
+    const checkboxes = h('div', { class: 'settings-grid' }, [
       checkboxRow('Preserve stereo', s.preserveStereo, 'Turn off to convert to mono.', (checked) =>
         appState.updateSettings({ preserveStereo: checked }),
       ),
@@ -121,15 +121,19 @@ export class SettingsPanel {
     );
 
     preset.classList.add('preset-field');
-    this.element.replaceChildren(h('h3', {}, ['Settings']), preset, el, checkboxes);
+    this.element.replaceChildren(h('h2', {}, ['Settings']), preset, el, checkboxes);
   }
 }
 
 function field(labelText: string, input: HTMLElement, helpText?: string): HTMLElement {
+  // Sliders come wrapped with their readout; the label belongs to the control itself.
+  const control = input.matches('input, select') ? input : input.querySelector('input')!;
+  const helpId = `${control.id}-help`;
+  if (helpText) control.setAttribute('aria-describedby', helpId);
   return h('div', { class: 'field' }, [
-    h('label', {}, [labelText]),
+    h('label', { for: control.id }, [labelText]),
     input,
-    helpText ? h('small', { class: 'muted' }, [helpText]) : null,
+    helpText ? h('small', { class: 'muted', id: helpId }, [helpText]) : null,
   ]);
 }
 
@@ -170,10 +174,12 @@ function sliderInput(
     step: range.step,
     value: String(value),
   });
+  input.setAttribute('aria-valuetext', format(value));
   const readout = h('span', { class: 'readout' }, [format(value)]);
   input.addEventListener('input', () => {
     const v = Number(input.value);
     readout.textContent = format(v);
+    input.setAttribute('aria-valuetext', format(v));
     onChange(v);
   });
   return h('div', { class: 'slider-row' }, [input, readout]);
@@ -195,7 +201,7 @@ function presetSelect(currentId: string | undefined, onChange: (preset: Preset) 
 function bitrateSelect(value: BitrateKbps, onChange: (v: BitrateKbps) => void): HTMLElement {
   const select = h(
     'select',
-    {},
+    { id: 'mp3-bitrate' },
     BITRATE_OPTIONS.map((kbps) => h('option', { value: String(kbps), selected: kbps === value }, [`${kbps} kbps`])),
   );
   select.addEventListener('change', () => onChange(Number(select.value) as BitrateKbps));
@@ -203,7 +209,7 @@ function bitrateSelect(value: BitrateKbps, onChange: (v: BitrateKbps) => void): 
 }
 
 function sampleRateSelect(value: number | null, onChange: (v: number | null) => void): HTMLElement {
-  const select = h('select', {}, [
+  const select = h('select', { id: 'sample-rate' }, [
     h('option', { value: '', selected: value === null }, ['Original']),
     ...WAV_SAMPLE_RATE_OPTIONS.map((hz) =>
       h('option', { value: String(hz), selected: hz === value }, [`${hz / 1000} kHz`]),
@@ -219,9 +225,14 @@ function checkboxRow(
   helpText: string,
   onChange: (checked: boolean) => void,
 ): HTMLElement {
-  const checkbox = h('input', { type: 'checkbox', checked });
+  const id = labelText.toLowerCase().replaceAll(' ', '-');
+  const checkbox = h('input', { type: 'checkbox', id, checked, 'aria-describedby': `${id}-help` });
   checkbox.addEventListener('change', () => onChange(checkbox.checked));
-  return h('div', { class: 'checkbox-row' }, [checkbox, h('label', {}, [labelText]), h('small', {}, [helpText])]);
+  return h('div', { class: 'checkbox-row' }, [
+    checkbox,
+    h('label', { for: id }, [labelText]),
+    h('small', { id: `${id}-help` }, [helpText]),
+  ]);
 }
 
 /** Disables a checkbox row, with `reason` as a tooltip so hovering explains why. */

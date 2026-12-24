@@ -91,8 +91,8 @@ src/
   ui/         views/ (Welcome, Main, Processing) + components/ (DropZone, FileTable,
               WaveformEditor + waveform/ [Viewport, TrimState (trim rules, no DOM),
               PreviewPlayback, PreviewRenderer, readouts, draw],
-              SettingsPanel, ResultsSummary, AboutDialog — fixed
-              bottom-left About button + modal); dom.ts (h() element helper),
+              SettingsPanel, ResultsSummary, modal.ts (openModal:
+              the one native <dialog> wrapper; Welcome/About/Results use it)); dom.ts (h() element helper),
               format.ts (bytes/percent/plural/duration formatting)
   settings/   defaults.ts (DEFAULT_SETTINGS, SETTINGS_RANGES), settingsManager.ts —
               localStorage persistence, presets.ts (goal-based output presets —
@@ -204,7 +204,7 @@ folded into the web app rather than maintained separately:
 
 - **Waveform editor** (`ui/components/WaveformEditor.ts`): before/after canvases,
   draggable green/red trim handles, wheel zoom around cursor, shift/horizontal-wheel
-  pan, double-click a handle to revert to auto, double-click the waveform to reset zoom.
+  pan, double-click a handle (or Reset trim) to revert to auto, double-click the waveform to reset zoom.
 - **Per-file manual trim overrides**: `FileEntry.manualTrim` (source samples, end
   exclusive) is passed through the worker to `runPipeline`, which uses it in place of
   auto-detection. Settings changes only move handles on files without an override.
@@ -251,6 +251,12 @@ Canonical source: `src/settings/defaults.ts` (MP3 bitrate / WAV rate option list
 
 ## Working in this repo
 
+- `.claude/skills/` holds third-party design skills vendored from
+  `nextlevelbuilder/ui-ux-pro-max-skill` @ `813772f` (reviewed before adding; tests
+  dropped; excluded from ESLint/Prettier). Use `ui-ux-pro-max` for UX/accessibility rules,
+  but keep the KO II theme over its palette/font suggestions, and don't add React,
+  Tailwind or web fonts. `design/scripts/*/generate.py` send prompts to outside image
+  APIs and load keys from `~/.claude/.env`; don't run them unasked.
 - Every push to `main` triggers the Pages deploy workflow — be deliberate about what
   lands on `main` vs. a branch.
 - When touching any `src/audio/*` module, run `npm test` first — the unit suite encodes

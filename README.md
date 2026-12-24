@@ -13,13 +13,13 @@ works offline.
 
 ## How to use
 
-1. Drop audio files or a folder onto the app, or click the drop area to choose a folder.
+1. Drop audio files or a folder onto the app, or click **Choose folder…**.
    On iPhone and iPad, use **Choose files…** instead. The app adds every WAV, AIFF, MP3,
    FLAC, M4A, OGG, and Opus file, including those in subfolders.
 2. Choose a preset, or adjust the settings yourself. Presets set the output format and
    leave the trim settings alone.
 3. Select a file to check its trim. The green and red handles mark where the app cuts.
-   Drag a handle to override the automatic trim for that file, or double-click it to go
+   Drag a handle to override the automatic trim for that file, or click **Reset trim** to go
    back. Press Space to hear the result.
 
    ![Waveform editor with trim handles and before/after preview](docs/screenshots/editor.png)

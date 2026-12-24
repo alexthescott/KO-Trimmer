@@ -48,6 +48,20 @@ describe('FileTable selection', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('makes the selected row the only tab stop and keeps focus on it while arrowing', () => {
+    const { table, rows } = setup();
+    document.body.append(table.element);
+    const stops = () => rows().map((r) => r.getAttribute('tabindex'));
+    table.select('a');
+    expect(stops()).toEqual(['0', null, null]);
+    table.focusSelected();
+    table.selectAdjacent(1);
+    expect(stops()).toEqual([null, '0', null]);
+    expect(rows()[1].getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement).toBe(rows()[1]);
+    table.element.remove();
+  });
+
   it('keeps the selection across a re-render', () => {
     const { table, rows } = setup();
     table.select('c');

@@ -23,3 +23,18 @@ describe('SettingsPanel preset select', () => {
     panel.destroy();
   });
 });
+
+describe('SettingsPanel labels', () => {
+  it('ties every control to a label and to help text that exists', () => {
+    const panel = new SettingsPanel();
+    const controls = Array.from(panel.element.querySelectorAll('input, select'));
+    expect(controls).toHaveLength(12);
+    expect(new Set(controls.map((c) => c.id)).size).toBe(controls.length);
+    for (const control of controls) {
+      expect(panel.element.querySelector(`label[for="${control.id}"]`), control.id).not.toBeNull();
+      const helpId = control.getAttribute('aria-describedby');
+      if (helpId) expect(panel.element.querySelector(`[id="${helpId}"]`), helpId).not.toBeNull();
+    }
+    panel.destroy();
+  });
+});

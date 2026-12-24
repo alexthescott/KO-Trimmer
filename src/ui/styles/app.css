@@ -30,7 +30,7 @@
   --s3: 12px;
   --s4: 16px;
   --s5: 24px;
-  --fs-label: 0.6875rem;
+  --fs-label: 0.75rem;
   --fs-title: 0.8125rem;
   --fs-body: 0.875rem;
   --fs-readout: 0.8125rem;
@@ -73,6 +73,11 @@ body {
   font-size: var(--fs-body);
 }
 
+/* Keeps a focused control clear of the sticky Process bar. */
+html {
+  scroll-padding-bottom: 96px;
+}
+
 a {
   color: var(--accent-ink);
 }
@@ -97,7 +102,6 @@ a:hover {
 
 h1,
 h2,
-h3,
 th,
 button,
 .wave-label {
@@ -105,14 +109,13 @@ button,
   letter-spacing: 0.08em;
 }
 
-h2,
-h3 {
+h2 {
   font-size: var(--fs-title);
   font-weight: 700;
   margin: 0 0 var(--s3);
 }
 
-h3.file-name {
+h2.file-name {
   text-transform: none;
   letter-spacing: 0;
 }
@@ -133,6 +136,10 @@ button {
   cursor: pointer;
   background: transparent;
   color: var(--text);
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 button:hover {
@@ -205,7 +212,7 @@ button.icon-button:hover {
 /* ---- header / panels ---- */
 .app-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s3);
   border-bottom: 2px solid var(--text);
@@ -248,17 +255,28 @@ button.icon-button:hover {
   flex-wrap: wrap;
 }
 
-.panel-header h3 {
+.panel-header h2 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
 
-.panel > div[style*='display:flex'] {
+.button-row {
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--s2) !important;
-  margin-top: var(--s3) !important;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.button-row.end {
+  justify-content: flex-end;
+  margin-top: var(--s4);
+}
+
+.button-row p {
+  margin: 0;
 }
 
 .readout {
@@ -271,6 +289,7 @@ button.icon-button:hover {
 .muted {
   color: var(--text-dim);
   font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 /* ---- drop zone: full size when empty, one slim row once files are loaded ---- */
@@ -294,8 +313,8 @@ button.icon-button:hover {
   margin: 0 0 var(--s2);
 }
 
-.drop-zone button {
-  margin-top: var(--s2);
+.drop-zone .button-row {
+  justify-content: center;
 }
 
 .drop-zone.drag-over {
@@ -307,9 +326,10 @@ button.icon-button:hover {
 
 .panel:has(.file-table thead) .drop-zone {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
+  gap: var(--s2) var(--s3);
   padding: var(--s2) var(--s3);
   text-align: left;
 }
@@ -322,7 +342,7 @@ button.icon-button:hover {
   display: none;
 }
 
-.panel:has(.file-table thead) .drop-zone button {
+.panel:has(.file-table thead) .drop-zone .button-row {
   margin: 0;
 }
 
@@ -340,7 +360,7 @@ button.icon-button:hover {
 }
 
 .settings-grid + .settings-grid {
-  margin-top: var(--s4) !important;
+  margin-top: var(--s4);
   padding-top: var(--s4);
   border-top: 1px solid var(--border);
 }
@@ -473,16 +493,14 @@ input[type='checkbox'] {
   padding-left: var(--s5);
   color: var(--text-dim);
   font-size: 0.75rem;
+  line-height: 1.45;
 }
 
-.checkbox-row:has(input:disabled) {
+/* The help text says why it's disabled, so only the control and its label dim. */
+.checkbox-row input:disabled,
+.checkbox-row input:disabled + label {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.checkbox-row:has(input:disabled) label {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
 }
 
 /* ---- file table ---- */
@@ -509,15 +527,19 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
 }
 
-.file-table tbody tr {
+.file-table.selectable tbody tr {
   cursor: pointer;
 }
 
-.file-table tbody tr:hover {
+.file-table tbody tr:focus-visible {
+  outline-offset: -2px;
+}
+
+.file-table.selectable tbody tr:hover {
   background: var(--bg-elevated-2);
 }
 
-.file-table tbody tr.selected {
+.file-table.selectable tbody tr.selected {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
 }
 
@@ -605,10 +627,11 @@ input[type='checkbox'] {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--line);
-  touch-action: none;
 }
 
+/* Sideways drags move the trim handles; vertical ones still scroll the page. */
 .wave-original {
+  touch-action: pan-y;
   height: 160px;
 }
 
@@ -664,22 +687,24 @@ input[type='checkbox'] {
 }
 
 /* ---- dialogs ---- */
-.about-button {
-  position: absolute;
-  top: var(--s4);
-  right: var(--s4);
-  background: var(--bg);
-}
-
 .modal-overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: inherit;
   background: var(--backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--s4);
-  z-index: 10;
+}
+
+.modal-overlay::backdrop {
+  background: none;
 }
 
 .modal {
@@ -726,7 +751,7 @@ input[type='checkbox'] {
     z-index: 1;
     background: var(--bg-elevated);
   }
-  .main-column:has(> .waveform-editor) > :first-child > div[style*='display:flex'] {
+  .main-column:has(> .waveform-editor) > :first-child > .button-row {
     position: sticky;
     bottom: 0;
     padding: var(--s2) 0;
@@ -765,6 +790,9 @@ input[type='checkbox'] {
   .file-table td:first-child {
     grid-column: 1 / -1;
   }
+  .file-table tbody tr {
+    align-items: center;
+  }
   .file-table .size-cell {
     text-align: left;
   }
@@ -779,6 +807,14 @@ input[type='checkbox'] {
   .field select,
   .field input[type='number'] {
     min-height: 44px;
+  }
+  /* iOS zooms the page when a focused field's text is under 16px. */
+  .field select,
+  .field input[type='number'] {
+    font-size: 1rem;
+  }
+  input[type='range'] {
+    height: 44px;
   }
   button.icon-button {
     min-width: 44px;

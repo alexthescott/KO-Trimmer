@@ -27,9 +27,11 @@ import {
 } from './waveform/draw';
 
 const HANDLE_HIT_PX = 8;
+/** Fingers need a bigger target: 44 px across. */
+const HANDLE_HIT_TOUCH_PX = 22;
 const ZOOM_IN_FACTOR = 0.8;
 const ZOOM_OUT_FACTOR = 1.25;
-const NO_FILE_TEXT = 'Select a file to see its waveform and trim points.';
+const NO_FILE_TEXT = 'Add samples to see their waveforms and trim points.';
 /** Shift-nudges move this many times further than a plain nudge (one screen pixel). */
 const COARSE_NUDGE = 10;
 const KEYBOARD_HELP =
@@ -60,6 +62,10 @@ export class WaveformEditor {
   private preview: PreviewRenderer;
 
   private drag?: TrimHandle;
+  /** A tap on a handle, or a scroll that starts on one, must not turn auto trim into a manual one. */
+  private dragMoved = false;
+  /** Pointer-to-handle distance at grab time (CSS px), kept so the handle doesn't jump to the finger. */
+  private dragOffsetPx = 0;
   /** The handle keyboard nudges move: the last one picked with [ / ] or grabbed with the pointer. */
   private activeHandle: TrimHandle = 'start';
   private playback = new PreviewPlayback({
@@ -84,13 +90,14 @@ export class WaveformEditor {
   private colors?: WaveColors;
   private playOriginalButton: HTMLButtonElement;
   private playProcessedButton: HTMLButtonElement;
+  private resetTrimButton: HTMLButtonElement;
   private resizeObserver: ResizeObserver;
   private darkScheme: MediaQueryList;
   private redraw = (): void => this.draw();
   private unsubscribers: Array<() => void> = [];
 
   constructor() {
-    this.titleEl = h('h3', {}, ['Preview']);
+    this.titleEl = h('h2', {}, ['Preview']);
     this.sizeEl = h('span', { class: 'readout' });
     this.trimInfoEl = h('div', { class: 'readout muted' });
     this.placeholderEl = h('p', { class: 'muted' }, [NO_FILE_TEXT]);
@@ -98,14 +105,21 @@ export class WaveformEditor {
     this.originalCanvas = h('canvas', {
       class: 'wave-canvas wave-original',
       tabindex: '0',
-      'aria-label': KEYBOARD_HELP,
+      role: 'slider',
+      'aria-label': 'Trim points',
+      'aria-description': KEYBOARD_HELP,
     });
-    this.processedCanvas = h('canvas', { class: 'wave-canvas wave-processed' });
+    this.processedCanvas = h('canvas', {
+      class: 'wave-canvas wave-processed',
+      role: 'img',
+      'aria-label': 'Processed waveform',
+    });
     this.originalLayer = new LayeredCanvas(this.originalCanvas);
     this.processedLayer = new LayeredCanvas(this.processedCanvas);
 
     this.playOriginalButton = h('button', { onclick: () => void this.togglePlay('original') }, ['Play original']);
     this.playProcessedButton = h('button', { onclick: () => void this.togglePlay('processed') }, ['Play processed']);
+    this.resetTrimButton = h('button', { onclick: () => this.revertToAutoTrim() }, ['Reset trim']);
 
     this.bodyEl = h('div', { class: 'wave-body', style: 'display:none' }, [
       h('div', { class: 'wave-label' }, ['Original']),
@@ -116,6 +130,7 @@ export class WaveformEditor {
       h('div', { class: 'wave-controls' }, [
         this.playOriginalButton,
         this.playProcessedButton,
+        this.resetTrimButton,
         h('small', { class: 'muted' }, [
           'Drag a handle to trim, or double-click it to reset. Scroll to zoom, Shift-scroll to pan. Space plays. With the waveform focused, [ and ] pick a handle and ← → move it.',
         ]),
@@ -313,6 +328,20 @@ export class WaveformEditor {
     };
     this.trimInfoEl.textContent = trimInfoText(input);
     this.sizeEl.textContent = sizeSummaryText(input);
+    this.resetTrimButton.disabled = !trim.isManual;
+    this.updateSliderValue();
+  }
+
+  /** Reports the active handle to screen readers, which can't see it on the canvas. */
+  private updateSliderValue(): void {
+    if (!this.loaded) return;
+    const { audio, trim } = this.loaded;
+    const seconds = (frames: number) => (frames / audio.sampleRate).toFixed(3);
+    const value = seconds(trim.range[this.activeHandle]);
+    this.originalCanvas.setAttribute('aria-valuemin', '0');
+    this.originalCanvas.setAttribute('aria-valuemax', seconds(trim.frames));
+    this.originalCanvas.setAttribute('aria-valuenow', value);
+    this.originalCanvas.setAttribute('aria-valuetext', `${this.activeHandle} ${value} seconds`);
   }
 
   // ---- pointer input ------------------------------------------------------
@@ -323,15 +352,15 @@ export class WaveformEditor {
     return (clientX - rect.left) / Math.max(1, rect.width);
   }
 
-  /** The handle within HANDLE_HIT_PX of the pointer, if any. */
-  private hitTestHandle(clientX: number): TrimHandle | undefined {
+  /** The handle within `hitPx` of the pointer, if any. */
+  private hitTestHandle(clientX: number, hitPx = HANDLE_HIT_PX): TrimHandle | undefined {
     if (!this.loaded) return undefined;
     const { start, end } = this.loaded.trim.range;
     const width = this.originalCanvas.getBoundingClientRect().width;
     const x = this.pointerProportion(clientX) * width;
     const startDist = Math.abs(x - this.viewport.proportionOf(start) * width);
     const endDist = Math.abs(x - this.viewport.proportionOf(end) * width);
-    if (Math.min(startDist, endDist) > HANDLE_HIT_PX) return undefined;
+    if (Math.min(startDist, endDist) > hitPx) return undefined;
     return startDist <= endDist ? 'start' : 'end';
   }
 
@@ -340,9 +369,13 @@ export class WaveformEditor {
 
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.loaded) return;
-      this.drag = this.hitTestHandle(e.clientX);
+      this.drag = this.hitTestHandle(e.clientX, e.pointerType === 'touch' ? HANDLE_HIT_TOUCH_PX : HANDLE_HIT_PX);
+      this.dragMoved = false;
       if (this.drag) {
         this.activeHandle = this.drag;
+        const rect = canvas.getBoundingClientRect();
+        const handleX = this.viewport.proportionOf(this.loaded.trim.range[this.drag]) * rect.width;
+        this.dragOffsetPx = e.clientX - rect.left - handleX;
         canvas.setPointerCapture(e.pointerId);
       }
     });
@@ -353,7 +386,11 @@ export class WaveformEditor {
         canvas.style.cursor = this.hitTestHandle(e.clientX) ? 'ew-resize' : 'default';
         return;
       }
-      this.loaded.trim.moveHandle(this.drag, this.viewport.sampleAt(this.pointerProportion(e.clientX)));
+      this.dragMoved = true;
+      this.loaded.trim.moveHandle(
+        this.drag,
+        this.viewport.sampleAt(this.pointerProportion(e.clientX - this.dragOffsetPx)),
+      );
       this.updateReadouts();
       this.draw();
     });
@@ -362,7 +399,7 @@ export class WaveformEditor {
       if (!this.drag) return;
       this.drag = undefined;
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-      this.commitManualTrim();
+      if (this.dragMoved) this.commitManualTrim();
     };
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
@@ -388,6 +425,7 @@ export class WaveformEditor {
     if (!this.loaded || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '[' || e.key === ']') {
       this.activeHandle = e.key === '[' ? 'start' : 'end';
+      this.updateSliderValue();
       this.draw();
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       const pixelFrames = this.viewport.range / Math.max(1, this.originalCanvas.getBoundingClientRect().width);

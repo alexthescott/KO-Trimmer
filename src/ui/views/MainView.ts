@@ -22,6 +22,7 @@ export class MainView {
   private outputLocationEl: HTMLElement;
   private batchEstimateEl: HTMLElement;
   private processButton: HTMLButtonElement;
+  private clearButton: HTMLButtonElement;
   private estimates = new EstimateScheduler({
     current: () => ({ files: appState.files, settings: appState.settings }),
     listener: {
@@ -57,7 +58,7 @@ export class MainView {
       ['Process files'],
     );
 
-    const clearButton = h('button', { onclick: () => this.handleClear() }, ['Clear all']);
+    this.clearButton = h('button', { onclick: () => this.handleClear() }, ['Clear all']);
     const canPickFolder = isFileSystemAccessSupported();
     const chooseOutputButton = h(
       'button',
@@ -70,19 +71,15 @@ export class MainView {
     );
 
     const filePanel = h('div', { class: 'panel' }, [
-      h('h3', {}, ['Files']),
+      h('h2', {}, ['Files']),
       dropZone.element,
       this.fileTable.element,
-      h('div', { style: 'display:flex; gap:8px; margin-top:8px; align-items:center' }, [
-        clearButton,
-        chooseOutputButton,
-        this.outputLocationEl,
-      ]),
+      h('div', { class: 'button-row' }, [this.clearButton, chooseOutputButton, this.outputLocationEl]),
     ]);
 
     const actionRow = h('div', { class: 'action-row' }, [this.batchEstimateEl, this.processButton]);
 
-    this.element = h('div', { class: 'layout' }, [
+    this.element = h('main', { class: 'layout' }, [
       h('div', { class: 'main-column' }, [
         filePanel,
         this.waveformEditor.element,
@@ -92,7 +89,7 @@ export class MainView {
     ]);
 
     this.fileTable.render(appState.files);
-    this.processButton.disabled = appState.files.length === 0;
+    this.updateButtons();
     this.updateOutputLocation();
     this.estimates.schedule();
 
@@ -100,7 +97,7 @@ export class MainView {
       appEvents.on('files-changed', ({ files }) => {
         this.fileTable.render(files);
         this.settingsPanel.refresh();
-        this.processButton.disabled = files.length === 0;
+        this.updateButtons();
         this.updateOutputLocation();
         if (this.fileTable.selectedId === null && files.length > 0) this.fileTable.select(files[0].id);
         this.estimates.schedule();
@@ -118,12 +115,18 @@ export class MainView {
     document.addEventListener('keydown', this.handleKeyDown);
   }
 
+  private updateButtons(): void {
+    const empty = appState.files.length === 0;
+    this.processButton.disabled = empty;
+    this.clearButton.disabled = empty;
+  }
+
   // ---- keyboard (port of JUCE MainComponent::keyPressed) -------------------
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const target = e.target as HTMLElement | null;
     if (target?.closest('input, select, textarea, button, [contenteditable]')) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
 
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (appState.files.length === 0) return;
@@ -145,6 +148,7 @@ export class MainView {
 
   private removeFile(file: FileEntry): void {
     const wasSelected = this.fileTable.selectedId === file.id;
+    const hadFocus = this.fileTable.element.contains(document.activeElement);
     if (wasSelected) this.waveformEditor.stop();
     evictDecoded(file.id);
     const nextId = appState.neighbourOf(file.id);
@@ -154,6 +158,7 @@ export class MainView {
       if (nextId) this.fileTable.select(nextId);
       else void this.waveformEditor.show(undefined);
     }
+    if (hadFocus) this.fileTable.focusSelected(); // the removed row took the focus with it
   }
 
   private handleClear(): void {

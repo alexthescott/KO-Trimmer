@@ -14,22 +14,27 @@ export class DropZone {
   private filesInput: HTMLInputElement;
 
   constructor() {
-    const chooseFilesButton = h(
-      'button',
-      {
-        type: 'button',
-        onclick: (e: Event) => {
-          e.stopPropagation();
-          void this.handleChooseFiles();
+    const button = (label: string, choose: () => Promise<void>) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: (e: Event) => {
+            e.stopPropagation(); // the zone's own click also opens the folder picker
+            void choose();
+          },
         },
-      },
-      ['Choose files…'],
-    );
+        [label],
+      );
 
-    const zone = h('div', { class: 'drop-zone', tabindex: '0', role: 'button' }, [
-      h('p', {}, ['Drop audio files or folders here, or click to choose a folder.']),
+    // The buttons are the keyboard and screen-reader route; clicking anywhere else in the zone is a shortcut.
+    const zone = h('div', { class: 'drop-zone' }, [
+      h('p', {}, ['Drop audio files or folders here']),
       h('p', { class: 'muted' }, [SUPPORTED_EXTENSIONS.map((ext) => `.${ext}`).join(' ')]),
-      chooseFilesButton,
+      h('div', { class: 'button-row' }, [
+        button('Choose folder…', () => this.handleChooseFolder()),
+        button('Choose files…', () => this.handleChooseFiles()),
+      ]),
     ]);
 
     zone.addEventListener('dragover', (e) => {
@@ -42,13 +47,7 @@ export class DropZone {
       zone.classList.remove('drag-over');
       if (e.dataTransfer) void this.handleDrop(e.dataTransfer.items);
     });
-    zone.addEventListener('click', () => void this.handleClick());
-    zone.addEventListener('keydown', (e) => {
-      if (e.target !== zone || (e.key !== 'Enter' && e.key !== ' ')) return;
-      e.preventDefault();
-      e.stopPropagation(); // else MainView's Space shortcut also starts playback
-      void this.handleClick();
-    });
+    zone.addEventListener('click', () => void this.handleChooseFolder());
 
     this.folderInput = this.hiddenInput({ webkitdirectory: true });
     // No folder picking on iOS, so plain multi-file selection must always be available.
@@ -77,7 +76,7 @@ export class DropZone {
     await this.addEntries(entries);
   }
 
-  private async handleClick(): Promise<void> {
+  private async handleChooseFolder(): Promise<void> {
     if (isFileSystemAccessSupported()) {
       const picked = await pickDirectory();
       if (picked) {

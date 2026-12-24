@@ -39,18 +39,35 @@ export class FileTable {
   constructor(options: FileTableOptions) {
     this.options = options;
     this.preserveBitDepth = options.preserveBitDepth;
-    this.element = h('table', { class: 'file-table' });
+    this.element = h('table', { class: options.onSelect ? 'file-table selectable' : 'file-table' });
   }
 
   get selectedId(): string | null {
     return this.selected;
   }
 
-  /** Moves the highlight without notifying onSelect — two class toggles, not a re-render. */
+  /** Moves the highlight without notifying onSelect — touches two rows, not a re-render. */
   set selectedId(id: string | null) {
-    if (this.selected !== null) this.rows.get(this.selected)?.classList.remove('selected');
+    if (this.selected !== null) this.markRow(this.rows.get(this.selected), false);
     this.selected = id;
-    if (id !== null) this.rows.get(id)?.classList.add('selected');
+    if (id !== null) this.markRow(this.rows.get(id), true);
+  }
+
+  /** The selected row is the table's one tab stop; Up/Down move it from there. */
+  private markRow(row: HTMLElement | undefined, selected: boolean): void {
+    if (!row) return;
+    row.classList.toggle('selected', selected);
+    if (selected) {
+      row.setAttribute('aria-current', 'true');
+      row.tabIndex = 0;
+    } else {
+      row.removeAttribute('aria-current');
+      row.removeAttribute('tabindex');
+    }
+  }
+
+  focusSelected(): void {
+    if (this.selected !== null) this.rows.get(this.selected)?.focus();
   }
 
   select(id: string | null): void {
@@ -72,7 +89,9 @@ export class FileTable {
     const current = this.lastFiles.findIndex((f) => f.id === this.selectedId);
     const next = current === -1 ? 0 : Math.min(this.lastFiles.length - 1, Math.max(0, current + delta));
     if (next === current) return;
+    const hadFocus = this.element.contains(document.activeElement);
     this.select(this.lastFiles[next].id);
+    if (hadFocus) this.focusSelected();
     this.element.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -108,7 +127,7 @@ export class FileTable {
     this.rows.clear();
     this.rowIndexById = new Map(files.map((f, i) => [f.id, i]));
     if (files.length === 0) {
-      this.element.replaceChildren(h('tbody', {}, [h('tr', {}, [h('td', {}, ['No files added yet.'])])]));
+      this.element.replaceChildren();
       return;
     }
 
@@ -137,13 +156,9 @@ export class FileTable {
       this.nameCells.set(file.id, nameCell);
       const statusCell = h('td', { class: `status status-${file.status}` }, [statusText(file)]);
       this.statusCells.set(file.id, statusCell);
-      const row = h('tr', { class: file.id === this.selectedId ? 'selected' : '' }, [
-        nameCell,
-        sizeCell,
-        statusCell,
-        removeCell,
-      ]);
-      row.addEventListener('click', () => this.select(file.id));
+      const row = h('tr', {}, [nameCell, sizeCell, statusCell, removeCell]);
+      if (file.id === this.selectedId) this.markRow(row, true);
+      if (this.options.onSelect) row.addEventListener('click', () => this.select(file.id));
       this.rows.set(file.id, row);
       return row;
     });
@@ -154,7 +169,7 @@ export class FileTable {
           h('th', {}, ['File']),
           h('th', { title: 'Original → new size (~ = estimate)' }, ['Size']),
           h('th', {}, ['Status']),
-          this.options.onRemove ? h('th', {}, []) : null,
+          this.options.onRemove ? h('th', { 'aria-label': 'Remove' }) : null,
         ]),
       ]),
       h('tbody', {}, rows),
