@@ -27,7 +27,7 @@ export function renderResultsSummary(summary: BatchSummary, outputDescription: s
   if (summary.keptFloatCount > 0) {
     rows.push(
       h('p', {}, [
-        `${plural(summary.keptFloatCount, 'file')} kept as 32-bit float — peaks over full scale would have clipped at a lower bit depth`,
+        `${plural(summary.keptFloatCount, 'file')} kept as 32-bit float because the peaks would have clipped at a lower bit depth`,
       ]),
     );
   }
@@ -38,7 +38,7 @@ export function renderResultsSummary(summary: BatchSummary, outputDescription: s
     rows.push(
       h('div', { style: 'color:var(--warning)' }, [
         h('p', {}, [
-          `${plural(overLength.length, 'file')} still over ${KO_II_MAX_DURATION_SEC}s — saved with a leading underscore for KO II sorting:`,
+          `${plural(overLength.length, 'file')} still over ${KO_II_MAX_DURATION_SEC}s, saved with a leading underscore for KO II sorting:`,
         ]),
         h(
           'ul',

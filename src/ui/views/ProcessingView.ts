@@ -40,7 +40,7 @@ export class ProcessingView {
     this.statusLabel = h('p', {}, ['Processing files…']);
     this.logEl = h('div', { class: 'log' });
 
-    this.stopButton = h('button', { class: 'danger', onclick: () => this.handleStop() }, ['Stop Processing']);
+    this.stopButton = h('button', { class: 'danger', onclick: () => this.handleStop() }, ['Stop processing']);
     this.closeButton = h('button', { disabled: true, onclick: () => this.onDone() }, ['Close']);
 
     this.element = h('div', { class: 'main-column' }, [
@@ -74,7 +74,7 @@ export class ProcessingView {
       if (!isFinished(file)) continue;
       this.finishedCount++;
       const icon = file.status === 'done' ? '✓' : file.status === 'error' ? '✕' : '–';
-      logLines.push(h('div', {}, [`${icon} ${file.relativePath}${file.error ? ' — ' + file.error : ''}`]));
+      logLines.push(h('div', {}, [`${icon} ${file.relativePath}${file.error ? ': ' + file.error : ''}`]));
     }
     this.pendingUpdates.clear();
     if (logLines.length === 0) return;
@@ -126,7 +126,7 @@ export class ProcessingView {
       return;
     }
 
-    this.finish(summary.aborted ? 'Stopped.' : 'Processing complete!');
+    this.finish(summary.aborted ? 'Stopped' : 'Processing complete');
     // A completed batch empties the sample bucket on dismissal; a stopped one keeps
     // its files so the remainder can be run again.
     openResultsDialog(summary, this.describeOutput(), () => {

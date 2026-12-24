@@ -24,7 +24,7 @@ describe('trimInfoText', () => {
     expect(trimInfoText(input({ autoWarning: 'not trimmed' }))).toMatch(/ · not trimmed$/);
     expect(trimInfoText(input({ autoWarning: 'not trimmed', isManual: true }))).not.toMatch(/not trimmed/);
     expect(trimInfoText(input({ processedPeak: 2 }))).toMatch(
-      / · Kept 32-bit float — peaks \+6\.0 dB over full scale would clip at 16-bit$/,
+      / · Kept 32-bit float: peaks \+6\.0 dB over full scale would clip at 16-bit$/,
     );
   });
 });

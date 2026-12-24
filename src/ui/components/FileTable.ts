@@ -163,7 +163,7 @@ export class FileTable {
 
   private nameCellContents(file: FileEntry, peak: number | undefined): Array<Node | string> {
     const tags = [
-      file.manualTrim ? h('span', { class: 'tag' }, ['manual trim']) : null,
+      file.manualTrim ? h('span', { class: 'tag' }, ['Manual trim']) : null,
       bitDepthTag(file, this.preserveBitDepth, peak),
     ];
     return [file.relativePath, ...tags.filter((tag): tag is HTMLElement => tag !== null)];
@@ -178,7 +178,7 @@ function statusText(file: FileEntry): string {
       return file.stage ? (STAGE_LABEL[file.stage] ?? 'Processing…') : 'Processing…';
     case 'done': {
       if (!file.stats) return 'Done';
-      const warn = file.warning ? ` — ${file.warning}` : '';
+      const warn = file.warning ? `. ${file.warning}` : '';
       return `Trimmed (${formatSizeChange(file.stats.originalBytes, file.stats.outputBytes)})${warn}`;
     }
     case 'error':
@@ -195,7 +195,7 @@ function sizeText(file: FileEntry, estimate: number | undefined): string {
   const original = formatBytes(file.size);
   if (file.status === 'done' && file.stats) return `${original} → ${formatBytes(file.stats.outputBytes)}`;
   if (estimate !== undefined) return `${original} → ~${formatBytes(estimate)}`;
-  return `${original} → —`;
+  return original;
 }
 
 /**
@@ -207,7 +207,7 @@ function bitDepthTag(file: FileEntry, preserveBitDepth: boolean, peak: number | 
   const source = file.sourceFormat;
   const container = outputContainerFor(extensionOf(file.name));
   const { format: output, clipNote } = chooseOutputFormat(container, source, preserveBitDepth, peak);
-  if (clipNote) return h('span', { class: 'tag', title: clipNote }, ['32f · avoids clip']);
+  if (clipNote) return h('span', { class: 'tag', title: clipNote }, ['32f, avoids clipping']);
   if (!source || !output || sameFormat(source, output)) return null;
   return h('span', { class: 'tag', title: `${formatLabel(source)} → ${formatLabel(output)}` }, [
     `${formatShortLabel(source)}→${formatShortLabel(output)}`,

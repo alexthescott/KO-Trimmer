@@ -33,7 +33,7 @@ const NO_FILE_TEXT = 'Select a file to see its waveform and trim points.';
 /** Shift-nudges move this many times further than a plain nudge (one screen pixel). */
 const COARSE_NUDGE = 10;
 const KEYBOARD_HELP =
-  'Trim handles. [ and ] pick the start or end handle; left and right arrows move it (shift for bigger steps); R resets to auto.';
+  'Trim handles. Press [ or ] to pick the start or end handle, left and right arrows to move it (Shift for bigger steps), and R to reset to auto.';
 
 /** Everything known about the shown file once it has decoded; all set together. */
 interface LoadedFile {
@@ -104,8 +104,8 @@ export class WaveformEditor {
     this.originalLayer = new LayeredCanvas(this.originalCanvas);
     this.processedLayer = new LayeredCanvas(this.processedCanvas);
 
-    this.playOriginalButton = h('button', { onclick: () => void this.togglePlay('original') }, ['Play Original']);
-    this.playProcessedButton = h('button', { onclick: () => void this.togglePlay('processed') }, ['Play Processed']);
+    this.playOriginalButton = h('button', { onclick: () => void this.togglePlay('original') }, ['Play original']);
+    this.playProcessedButton = h('button', { onclick: () => void this.togglePlay('processed') }, ['Play processed']);
 
     this.bodyEl = h('div', { class: 'wave-body', style: 'display:none' }, [
       h('div', { class: 'wave-label' }, ['Original']),
@@ -117,7 +117,7 @@ export class WaveformEditor {
         this.playOriginalButton,
         this.playProcessedButton,
         h('small', { class: 'muted' }, [
-          'Drag handles to trim · scroll to zoom · shift-scroll to pan · double-click a handle to reset · space to play · focus the waveform for [ ] ← → keys',
+          'Drag a handle to trim, or double-click it to reset. Scroll to zoom, Shift-scroll to pan. Space plays. With the waveform focused, [ and ] pick a handle and ← → move it.',
         ]),
       ]),
     ]);
@@ -173,12 +173,14 @@ export class WaveformEditor {
 
     if (!file) {
       this.titleEl.textContent = 'Preview';
+      this.titleEl.classList.remove('file-name');
       this.sizeEl.textContent = '';
       this.showPlaceholder(NO_FILE_TEXT);
       return;
     }
 
     this.titleEl.textContent = file.relativePath;
+    this.titleEl.classList.add('file-name');
     this.sizeEl.textContent = '';
     this.showPlaceholder('Decoding…');
 
@@ -187,7 +189,7 @@ export class WaveformEditor {
       audio = await getDecoded(file);
     } catch (err) {
       if (token === this.loadToken) {
-        this.showPlaceholder(`Couldn’t decode: ${errorMessage(err)}`);
+        this.showPlaceholder(`Couldn't decode: ${errorMessage(err)}`);
       }
       return;
     }
@@ -286,8 +288,8 @@ export class WaveformEditor {
 
   private updateButtons(): void {
     const target = this.playback.target;
-    this.playOriginalButton.textContent = target === 'original' ? 'Stop' : 'Play Original';
-    this.playProcessedButton.textContent = target === 'processed' ? 'Stop' : 'Play Processed';
+    this.playOriginalButton.textContent = target === 'original' ? 'Stop' : 'Play original';
+    this.playProcessedButton.textContent = target === 'processed' ? 'Stop' : 'Play processed';
     this.playOriginalButton.classList.toggle('active', target === 'original');
     this.playProcessedButton.classList.toggle('active', target === 'processed');
   }

@@ -42,7 +42,7 @@ export class SettingsPanel {
 
     const el = h('div', { class: 'settings-grid' }, [
       field(
-        'Silence Threshold',
+        'Silence threshold',
         sliderInput(
           'threshold',
           s.thresholdDb,
@@ -52,7 +52,7 @@ export class SettingsPanel {
         ),
       ),
       field(
-        'Min Silence Duration (ms)',
+        'Min silence duration (ms)',
         numberInput('minDuration', s.minDurationMs, SETTINGS_RANGES.minDurationMs, (v) =>
           appState.updateSettings({ minDurationMs: v }),
         ),
@@ -64,7 +64,7 @@ export class SettingsPanel {
         ),
       ),
       field(
-        'Speed-up (tape-style pitch, semitones)',
+        'Speed-up (semitones)',
         sliderInput(
           'speed',
           s.speedSemitones,
@@ -72,39 +72,39 @@ export class SettingsPanel {
           (v) => (v === 0 ? 'Off' : `+${v} st · ${semitonesToSpeed(v).toFixed(2)}x`),
           (v) => appState.updateSettings({ speedSemitones: v }),
         ),
-        'Plays faster and higher, like a sped-up tape: +12 = an octave up at double speed, half the length.',
+        'Plays faster and higher, like a sped-up tape. +12 is an octave up and half the length.',
       ),
       field(
-        'Fade at Cuts (ms)',
+        'Fade at cuts (ms)',
         numberInput('fade', s.fadeMs, SETTINGS_RANGES.fadeMs, (v) => appState.updateSettings({ fadeMs: v })),
-        'Short fade wherever audio was trimmed away, so a cut mid-waveform doesn’t click. 0 = off.',
+        "Fades each trimmed edge so a cut mid-waveform doesn't click. 0 is off.",
       ),
       field(
-        'Sample Rate (WAV/AIFF)',
+        'Sample rate (WAV/AIFF)',
         sampleRateSelect(s.wavSampleRateHz, (v) => appState.updateSettings({ wavSampleRateHz: v })),
-        'Lower = smaller and duller: removes everything above half the rate. Never raises the rate.',
+        'Lower rates make smaller, duller files, because everything above half the rate is lost. Files already below the chosen rate keep their own.',
       ),
       field(
-        'MP3 Bitrate',
+        'MP3 bitrate',
         bitrateSelect(s.bitrateKbps, (v) => appState.updateSettings({ bitrateKbps: v })),
-        'MP3 files only (they stay MP3). Lower = smaller, more compression artifacts.',
+        'MP3 files only. Lower bitrates make smaller files with more compression artifacts.',
       ),
     ]);
 
     const checkboxes = h('div', { class: 'settings-grid', style: 'margin-top:12px' }, [
-      checkboxRow('Preserve Stereo', s.preserveStereo, 'Unchecked converts to mono.', (checked) =>
+      checkboxRow('Preserve stereo', s.preserveStereo, 'Turn off to convert to mono.', (checked) =>
         appState.updateSettings({ preserveStereo: checked }),
       ),
       checkboxRow(
-        'Preserve Bit Depth',
+        'Preserve bit depth',
         s.preserveBitDepth,
-        'Unchecked writes 16-bit WAV/AIFF (smallest), except files that would clip, which stay 32-bit float. Checked keeps the source format, e.g. 32-bit float — check your device supports it.',
+        'Keeps the source format, such as 24-bit or 32-bit float, if your device can read it. When off, WAV and AIFF are written as 16-bit, except files that would clip, which are written as 32-bit float.',
         (checked) => appState.updateSettings({ preserveBitDepth: checked }),
       ),
       checkboxRow(
         'Normalize',
         s.normalize,
-        `Scales each file so its loudest peak sits at ${NORMALIZE_PEAK_DB} dBFS — louder quiet samples, and float sources that peak over full scale come back down.`,
+        `Scales each file so its loudest peak is ${NORMALIZE_PEAK_DB} dBFS. Quiet files get louder, and float files that peak over full scale get quieter.`,
         (checked) => appState.updateSettings({ normalize: checked }),
       ),
       this.overwriteRow,
@@ -117,7 +117,7 @@ export class SettingsPanel {
     const preset = field(
       'Preset',
       this.presetSelect,
-      'Sets channels, bit depth, WAV rate and MP3 bitrate; trim and speed stay as they are.',
+      'Sets stereo, bit depth, sample rate, and MP3 bitrate. Other settings stay as they are.',
     );
 
     preset.classList.add('preset-field');
@@ -234,10 +234,10 @@ function disableRow(row: HTMLElement, reason: string): HTMLElement {
 function renderOverwriteRow(): HTMLElement {
   const anyOverwritable = appState.files.some(canOverwrite);
   const helpText = anyOverwritable
-    ? 'Replaces WAV, AIFF and MP3 sources in place. Other formats are re-encoded as WAV, so they are written as new files.'
+    ? 'Replaces WAV, AIFF, and MP3 sources in place. Other formats are saved as new WAV files.'
     : isFileSystemAccessSupported()
-      ? 'Only WAV, AIFF and MP3 sources can be overwritten; other formats are re-encoded as WAV and written as new files.'
-      : 'Not available in this browser, which can’t write to files in place — use Chrome or Edge.';
+      ? 'Only WAV, AIFF, and MP3 sources can be overwritten. Other formats are saved as new WAV files.'
+      : "This browser can't overwrite files. Use Chrome or Edge.";
   const row = checkboxRow('Overwrite original', appState.settings.overwrite, helpText, (checked) =>
     appState.updateSettings({ overwrite: checked }),
   );

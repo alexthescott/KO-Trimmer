@@ -22,7 +22,7 @@ function watchErrors(page: Page): string[] {
 
 async function openApp(page: Page): Promise<void> {
   await page.goto('');
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
 }
 
 /** Adds the kit through the folder input — the path every browser without File System Access uses. */
@@ -33,10 +33,10 @@ async function addKit(page: Page, tmpDir: string): Promise<void> {
 
 async function processToZip(page: Page): Promise<Record<string, Uint8Array>> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Process Files' }).click();
+  await page.getByRole('button', { name: 'Process files' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('kit_trimmed.zip');
-  await expect(page.getByText('Processing complete!')).toBeVisible();
+  await expect(page.getByText('Processing complete')).toBeVisible();
   return unzipSync(new Uint8Array(readFileSync((await file.path())!)));
 }
 
@@ -107,9 +107,9 @@ test('estimates sizes and renders the editor preview for every format', async ({
   for (const name of ['kick.wav', 'snare.aif', 'loop.mp3']) {
     await page.locator('.file-table tbody tr', { hasText: name }).click();
     await expect(page.locator('.wave-body')).toBeVisible();
-    await expect(page.getByText('Couldn’t decode')).toHaveCount(0);
-    // The processed waveform comes from the preview worker; Play Processed waits for it.
-    await page.getByRole('button', { name: 'Play Processed' }).click();
+    await expect(page.getByText("Couldn't decode")).toHaveCount(0);
+    // The processed waveform comes from the preview worker; Play processed waits for it.
+    await page.getByRole('button', { name: 'Play processed' }).click();
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     await page.getByRole('button', { name: 'Stop' }).click();
   }
@@ -163,8 +163,8 @@ test.describe('File System Access (Chromium)', () => {
     await expect(page.locator('.file-table tbody tr')).toHaveCount(3);
     await expect(page.getByText('Output: kit_trimmed/')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Process Files' }).click();
-    await expect(page.getByText('Processing complete!')).toBeVisible();
+    await page.getByRole('button', { name: 'Process files' }).click();
+    await expect(page.getByText('Processing complete')).toBeVisible();
     expect(Object.keys(await listOpfs(page, 'kit/kit_trimmed')).sort()).toEqual([
       'kick_trimmed_stereo.wav',
       'loop_trimmed_stereo.mp3',
@@ -183,8 +183,8 @@ test.describe('File System Access (Chromium)', () => {
 
     await page.locator('.checkbox-row', { hasText: 'Overwrite original' }).locator('input').check();
     page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: 'Process Files' }).click();
-    await expect(page.getByText('Processing complete!')).toBeVisible();
+    await page.getByRole('button', { name: 'Process files' }).click();
+    await expect(page.getByText('Processing complete')).toBeVisible();
 
     const after = await listOpfs(page, 'kit');
     expect(after['kick.wav']).toBeLessThan(before['kick.wav']);

@@ -44,7 +44,7 @@ describe('decodeEntry', () => {
     const browserError = new DOMException('Unable to decode audio data', 'EncodingError');
     decodeAudioFile.mockRejectedValue(browserError);
     const failure: Error = await decodeEntry(entry('pad.ogg', new Uint8Array([1, 2, 3]))).catch((err) => err);
-    expect(failure.message).toMatch(/couldn’t decode this \.ogg file.*Unable to decode audio data/);
+    expect(failure.message).toMatch(/couldn't decode this \.ogg file.*Unable to decode audio data/);
     expect(failure.cause).toBe(browserError);
   });
 });

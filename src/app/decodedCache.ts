@@ -65,5 +65,5 @@ export async function decodeEntry(file: FileEntry): Promise<PcmAudio> {
  */
 export function unsupportedDecodeMessage(extension: string, err: unknown): string {
   const what = extension ? `this .${extension} file` : 'this file';
-  return `This browser couldn’t decode ${what} — it may use a codec this browser lacks, or be damaged. Try another browser, or convert it to WAV. (${errorMessage(err)})`;
+  return `This browser couldn't decode ${what}. The file may be damaged or use a codec this browser lacks. Try another browser, or convert it to WAV. (${errorMessage(err)})`;
 }

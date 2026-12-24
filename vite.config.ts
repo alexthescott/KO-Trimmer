@@ -21,7 +21,7 @@ export default defineConfig({
         name: 'Sample Trimmer',
         short_name: 'Sample Trimmer',
         description:
-          'Batch audio silence trimmer for sample-limited hardware (OP-1/OP-Z, Pocket Operators, MPC). Runs entirely offline in your browser.',
+          'Trims silence from folders of audio samples so more fit on an OP-1, OP-Z, Pocket Operator, or MPC. Works offline in your browser.',
         start_url: '.',
         scope: '.',
         display: 'standalone',

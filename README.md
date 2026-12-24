@@ -1,43 +1,40 @@
 # Sample Trimmer
 
-Batch silence-trimmer for beatmakers with limited sample storage on hardware devices
-(Teenage Engineering OP-1/OP-Z/EP series, Pocket Operators, MPC). Trims silence from the
-start and end of every sample in a folder, with optional mono downmix, bitrate/sample-rate
-reduction, and tape-style speed-up to squeeze samples into tight device memory.
+Trims silence from the start and end of every sample in a folder, so more of them fit on
+hardware with limited storage: Teenage Engineering OP-1, OP-Z, and EP series, Pocket
+Operators, and MPC. It can also shrink files by converting to mono, lowering the sample
+rate or bitrate, and speeding samples up like tape.
 
-**Use it at [sampletrimmer.com](https://sampletrimmer.com)** —
-installable from Chrome, works offline, no download or FFmpeg required. All audio
-processing and file reading/writing happens locally in your browser.
+Use it at [sampletrimmer.com](https://sampletrimmer.com). Your browser does all the
+processing, so samples are never uploaded. You can install the app from Chrome, and it
+works offline.
 
-![Sample Trimmer web app — file list and waveform editor](docs/screenshots/main.png)
+![Sample Trimmer with a file list and waveform editor](docs/screenshots/main.png)
 
 ## How to use
 
-1. **Add samples.** Drop audio files or a folder onto the app, click to choose a folder, or
-   use **Choose files…** (the only option on iPhone/iPad). Every supported sample in it
-   (WAV, AIFF, MP3, FLAC, M4A, OGG/Opus — including subfolders) is queued.
-2. **Adjust settings.** Pick a size/quality **preset**, or set each control: silence
-   threshold, minimum silence duration, padding, fade at cuts, speed-up, WAV/AIFF sample
-   rate, MP3 bitrate (MP3 files only), preserve stereo (off = mono downmix), preserve bit
-   depth (off = 16-bit), and normalize (peaks to −0.3 dBFS).
-3. **Check the trim.** Selecting a file opens the waveform editor: the green and red handles
-   show where leading and trailing silence will be cut. Drag them to override the automatic
-   trim for that file (double-click a handle to revert to auto), or focus the waveform and
-   use `[` `]` and the arrow keys. Press Space to preview, and the editor shows the
-   estimated output size.
+1. Drop audio files or a folder onto the app, or click the drop area to choose a folder.
+   On iPhone and iPad, use **Choose files…** instead. The app adds every WAV, AIFF, MP3,
+   FLAC, M4A, OGG, and Opus file, including those in subfolders.
+2. Choose a preset, or adjust the settings yourself. Presets set the output format and
+   leave the trim settings alone.
+3. Select a file to check its trim. The green and red handles mark where the app cuts.
+   Drag a handle to override the automatic trim for that file, or double-click it to go
+   back. Press Space to hear the result.
 
    ![Waveform editor with trim handles and before/after preview](docs/screenshots/editor.png)
 
-4. **Process.** Click **Process Files** to run the batch. In Chrome, trimmed files are written
-   into a `<folder>_trimmed/` subfolder (or use **Choose output folder…** to pick another
-   location); in other browsers they download as a ZIP. Enable **Overwrite original** (Chrome/Edge only) to
-   replace the original WAV, AIFF and MP3 files in place.
+4. Click **Process files**. Chrome and Edge write the trimmed files to a
+   `<folder>_trimmed/` subfolder, or to a location you pick with **Choose output folder…**.
+   Other browsers download a ZIP. To replace the original WAV, AIFF, and MP3 files, turn on
+   **Overwrite original** (Chrome and Edge only).
 
    ![Processing results](docs/screenshots/results.png)
 
-MP3 inputs stay MP3 and AIFF stays AIFF; everything else is written as WAV — 16-bit by default, or the
-source's own bit depth (e.g. 32-bit float) with **Preserve bit depth** on. Files longer
-than 20 seconds after processing get an underscore (`_`) prefix for KO II compatibility.
+MP3 files stay MP3, AIFF stays AIFF, and everything else is saved as WAV. WAV and AIFF
+output is 16-bit unless you turn on **Preserve bit depth** or the file would clip, in which
+case it's saved as 32-bit float. Files longer than 20 seconds after processing get a `_`
+prefix for KO II sorting.
 
 ## Development
 
@@ -58,8 +55,8 @@ npm run screenshots # regenerate docs/screenshots/ from the production build
 Unit tests cover the DSP (energy envelope, silence detection, leading+trailing trim,
 resampling, WAV/AIFF codecs, naming rules, size estimates) and the orchestration and UI
 logic against fakes. The Playwright suite runs the production build in all three browser
-engines: folder → ZIP for WAV/AIFF/MP3 with outputs checked, every ZIP fallback, the
-estimate and preview workers, and (Chromium) folder output and in-place overwrite.
+engines. It covers ZIP output for WAV, AIFF, and MP3, every ZIP fallback, the estimate and
+preview workers, and (in Chromium) folder output and in-place overwrite.
 Run `npm test` before changing anything under `src/audio/`.
 
 ### Deploy
@@ -71,12 +68,12 @@ Vite `base` is `/`.
 
 ### Browser support
 
-Full functionality (true in-place overwrite, writing output directly into a folder)
-requires the File System Access API (Chrome, Edge). Firefox and Safari get a
-degraded-but-functional tier: a folder or file picker and a ZIP download, streamed to
-disk (OPFS) so batch size isn't limited by memory. iPhone/iPad can add individual files.
-AIFF decodes in every browser (pure-JS decoder); other compressed formats depend on the
-browser's own codecs.
+Overwriting files and writing to a folder require the File System Access API, which Chrome
+and Edge support. Firefox and Safari use a folder or file picker and download a ZIP. The
+app streams the ZIP to disk where the browser allows it, so memory doesn't limit batch size.
+iPhone and iPad can only add individual files.
+
+WAV and AIFF work in every browser. Other formats depend on the browser's codecs.
 
 ## License
 

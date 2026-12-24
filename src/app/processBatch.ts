@@ -55,7 +55,8 @@ interface BatchRun {
 
 type FileOutcome = { kind: 'done'; result: JobResult } | { kind: 'skipped' } | { kind: 'error'; message: string };
 
-const NOT_OVERWRITTEN_WARNING = 'Not overwritten — re-encoded in another format, written as a new file';
+const NOT_OVERWRITTEN_WARNING =
+  'Original not overwritten: the output is a different format, so it was saved as a new file';
 
 export async function processBatch(request: BatchRequest): Promise<BatchSummary> {
   const { files, settings, outputSink, signal, onFileUpdate } = request;

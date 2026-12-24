@@ -55,5 +55,5 @@ export function peakAbs(channels: Float32Array[]): number {
 export function clipNote(peak: number, intended: SampleFormat): string | undefined {
   if (intended.float || peak <= 1) return undefined;
   const overDb = 20 * Math.log10(peak);
-  return `Kept 32-bit float — peaks +${overDb.toFixed(1)} dB over full scale would clip at ${formatLabel(intended)}`;
+  return `Kept 32-bit float: peaks +${overDb.toFixed(1)} dB over full scale would clip at ${formatLabel(intended)}`;
 }

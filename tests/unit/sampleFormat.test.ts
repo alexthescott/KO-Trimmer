@@ -151,7 +151,7 @@ describe('bit depth in estimate + pipeline', () => {
   });
 
   it('notes clipping only when integer output would clip', () => {
-    expect(clipNote(2, PCM16)).toMatch(/^Kept 32-bit float — peaks \+6\.0 dB.*16-bit$/);
+    expect(clipNote(2, PCM16)).toMatch(/^Kept 32-bit float: peaks \+6\.0 dB.*16-bit$/);
     expect(clipNote(2, FLOAT32)).toBeUndefined();
     expect(clipNote(1, PCM16)).toBeUndefined();
   });
@@ -214,7 +214,7 @@ describe('bit depth in estimate + pipeline', () => {
     expect(formatOf(result.bytes)).toEqual(FLOAT32);
     expect(result.stats.outputFormat).toEqual(FLOAT32);
     expect(result.stats.keptFloatToAvoidClipping).toBe(true);
-    expect(result.warning).toMatch(/^Kept 32-bit float — peaks \+3\.5 dB over full scale would clip at 16-bit$/);
+    expect(result.warning).toMatch(/^Kept 32-bit float: peaks \+3\.5 dB over full scale would clip at 16-bit$/);
   });
 
   it('pipeline converts float to 16-bit when nothing would clip', async () => {

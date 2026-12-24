@@ -1,6 +1,8 @@
 /*
  * KO II aesthetic: matte cream chassis, one orange accent, flat hairline chrome,
- * uppercase tracked labels, monospace tabular readouts.
+ * monospace tabular readouts. Uppercase tracking is for short panel-style
+ * legends (headings, buttons, column heads); file names and form labels
+ * keep their own case.
  * Scales: space 4/8, type = title / label / body / readout.
  */
 :root {
@@ -51,7 +53,7 @@
     --accent-ink: #ff8a50;
     --focus: #ece7df;
     --success: #66bb6a;
-    --danger: #ef5350;
+    --danger: #f77370;
     --trim-dim: rgba(10, 9, 8, 0.6);
     --backdrop: rgba(0, 0, 0, 0.55);
     color-scheme: dark;
@@ -97,7 +99,6 @@ h1,
 h2,
 h3,
 th,
-label,
 button,
 .wave-label {
   text-transform: uppercase;
@@ -109,6 +110,11 @@ h3 {
   font-size: var(--fs-title);
   font-weight: 700;
   margin: 0 0 var(--s3);
+}
+
+h3.file-name {
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 p {
@@ -211,16 +217,6 @@ button.icon-button:hover {
   font-weight: 800;
   letter-spacing: 0.18em;
   margin: 0;
-}
-
-.app-header h1::after {
-  content: '';
-  display: inline-block;
-  width: var(--s2);
-  height: var(--s2);
-  margin-left: var(--s2);
-  background: var(--accent);
-  vertical-align: middle;
 }
 
 .layout {
@@ -355,7 +351,11 @@ button.icon-button:hover {
   gap: var(--s1);
 }
 
-.field label,
+.field label {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .wave-label,
 .file-table th {
   font-size: var(--fs-label);
@@ -458,6 +458,7 @@ input[type='checkbox'] {
 .checkbox-row {
   display: flex;
   align-items: center;
+  align-content: flex-start;
   gap: var(--s2);
   flex-wrap: wrap;
 }
@@ -516,9 +517,8 @@ input[type='checkbox'] {
   background: var(--bg-elevated-2);
 }
 
-.file-table tr.selected {
-  background: var(--bg);
-  box-shadow: inset 4px 0 0 var(--accent);
+.file-table tbody tr.selected {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
 }
 
 .file-table .size-cell,
@@ -537,8 +537,6 @@ input[type='checkbox'] {
   margin-left: var(--s2);
   padding: 0 var(--s1);
   font-size: var(--fs-label);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   border: 1px solid var(--accent-ink);
   color: var(--accent-ink);
 }
@@ -697,14 +695,6 @@ input[type='checkbox'] {
 
 .modal h2 {
   font-size: 1rem;
-}
-
-.badge {
-  display: inline-block;
-  padding: 0 var(--s2);
-  font-size: var(--fs-label);
-  border: 1px solid var(--border);
-  background: var(--bg);
 }
 
 /* ---- responsive / input modes ---- */

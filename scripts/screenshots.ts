@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       colorScheme: 'light',
     });
     await page.goto(url);
-    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page.getByRole('button', { name: 'Get started' }).click();
     await page.addStyleTag({ content: '.about-button { display: none; }' }); // fixed overlay, not part of the shot
     await useOpfsKit(page);
 
@@ -114,18 +114,15 @@ async function main(): Promise<void> {
     for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
     await page.locator('.wave-original').blur();
 
-    await page.getByRole('button', { name: 'Process Files' }).click();
-    await page.getByText('Processing complete!').waitFor();
+    await page.getByRole('button', { name: 'Process files' }).click();
+    await page.getByText('Processing complete').waitFor();
     await page.waitForFunction(() => {
       const fill = document.querySelector<HTMLElement>('.progress-bar-fill')!; // width animates
       return fill.getBoundingClientRect().width >= fill.parentElement!.getBoundingClientRect().width - 2;
     });
     await page.evaluate(() => window.scrollTo(0, 0));
-    const results = (await page.locator('.panel').last().boundingBox())!;
-    await page.screenshot({
-      path: `${OUT_DIR}/results.png`,
-      clip: { x: 0, y: 0, width: 1000, height: results.y + results.height + 24 },
-    });
+    await page.setViewportSize({ width: 1000, height: 640 });
+    await page.screenshot({ path: `${OUT_DIR}/results.png` }); // the results dialog over the finished batch
   } finally {
     await browser.close();
     await new Promise<void>((resolve) => server.httpServer.close(() => resolve()));

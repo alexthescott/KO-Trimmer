@@ -41,7 +41,7 @@ describe('outputContainerFor', () => {
     expect(chooseOutputFormat('wav', FLOAT32, false, 1)).toEqual({ format: PCM16 });
     const clipping = chooseOutputFormat('wav', FLOAT32, false, 1.585);
     expect(clipping.format).toEqual(FLOAT32);
-    expect(clipping.clipNote).toBe('Kept 32-bit float — peaks +4.0 dB over full scale would clip at 16-bit');
+    expect(clipping.clipNote).toBe('Kept 32-bit float: peaks +4.0 dB over full scale would clip at 16-bit');
     expect(chooseOutputFormat('wav', FLOAT32, true, 2)).toEqual({ format: FLOAT32 });
   });
 });

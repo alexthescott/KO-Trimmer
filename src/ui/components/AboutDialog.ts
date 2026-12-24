@@ -31,22 +31,21 @@ export function openAboutDialog(): void {
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'about-title' }, [
         h('h2', { id: 'about-title' }, ['About Sample Trimmer']),
         h('p', {}, [
-          'Sample Trimmer batch-trims silence from the start and end of your samples, so more of them fit on ' +
-            'sample-limited hardware like the OP-1/OP-Z, EP series, Pocket Operators, and MPC.',
+          'Sample Trimmer cuts the silence from the start and end of your samples, so more of them fit on an ' +
+            'OP-1, OP-Z, EP series, Pocket Operator, or MPC.',
         ]),
         h('p', {}, [
-          'Beyond trimming, it can shrink files further with a mono downmix, bitrate/sample-rate reduction, and ' +
-            'tape-style speed-up. Check and adjust each trim in the waveform editor before processing.',
+          'To shrink files further, convert them to mono, lower the sample rate or bitrate, or speed them up like ' +
+            'tape. You can check and adjust each trim in the waveform editor before processing.',
         ]),
         h('p', {}, [
-          h('strong', {}, ['Runs entirely in your browser — nothing is uploaded.']),
-          ' Decoding, trimming, and encoding all happen on your device, and the app works offline once installed.',
+          h('strong', {}, ['Your samples are never uploaded.']),
+          ' All processing happens in your browser, and the app works offline once installed.',
         ]),
         h('p', { class: 'muted' }, [
-          'MP3 inputs stay MP3 and AIFF stays AIFF; everything else is written as WAV — 16-bit unless Preserve Bit Depth is on, or ' +
-            'unless a float source peaks over full scale, which stays 32-bit float rather than clipping. ' +
-            'Files longer than 20 seconds after ' +
-            'processing get a "_" prefix for KO II compatibility.',
+          'MP3 files stay MP3, AIFF stays AIFF, and everything else is saved as WAV. WAV and AIFF are 16-bit unless ' +
+            'you turn on Preserve bit depth or the file would clip, in which case it is saved as 32-bit float. ' +
+            'Files still longer than 20 seconds after processing get a "_" prefix for KO II sorting.',
         ]),
         h('div', { class: 'checkbox-row' }, [
           showWelcomeCheckbox,

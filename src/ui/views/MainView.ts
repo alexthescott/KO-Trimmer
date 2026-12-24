@@ -54,16 +54,16 @@ export class MainView {
         disabled: true,
         onclick: () => void this.handleProcess(onProcess),
       },
-      ['Process Files'],
+      ['Process files'],
     );
 
-    const clearButton = h('button', { onclick: () => this.handleClear() }, ['Clear All']);
+    const clearButton = h('button', { onclick: () => this.handleClear() }, ['Clear all']);
     const canPickFolder = isFileSystemAccessSupported();
     const chooseOutputButton = h(
       'button',
       {
         disabled: !canPickFolder,
-        title: canPickFolder ? undefined : 'This browser can’t write to folders, so output downloads as a ZIP.',
+        title: canPickFolder ? undefined : "This browser can't write to folders, so output downloads as a ZIP.",
         onclick: () => void this.handleChooseOutputDirectory(),
       },
       ['Choose output folder…'],
@@ -137,7 +137,7 @@ export class MainView {
       const file = appState.files.find((f) => f.id === this.fileTable.selectedId);
       if (!file) return;
       e.preventDefault();
-      if (confirm(`Remove "${file.name}" from the list?\n\nThe file on disk is not affected.`)) {
+      if (confirm(`Remove "${file.name}" from the list?\n\nThe file on disk isn't affected.`)) {
         this.removeFile(file);
       }
     }
@@ -175,7 +175,7 @@ export class MainView {
         count > 0 &&
         !confirm(
           `Overwrite ${plural(count, 'original file')}?\n\n` +
-            'The source files will be replaced with the trimmed versions. This cannot be undone.',
+            "The trimmed versions replace the source files. You can't undo this.",
         )
       ) {
         return;
@@ -207,8 +207,8 @@ export class MainView {
       this.outputLocationEl.textContent = `Output: ${folder}/`;
     } else {
       this.outputLocationEl.textContent = isFileSystemAccessSupported()
-        ? 'Output: will download as a ZIP (or choose an output folder)'
-        : 'Output: will download as a ZIP — this browser can’t write to folders (Chrome and Edge can)';
+        ? 'Output: ZIP download, unless you choose an output folder'
+        : "Output: ZIP download. This browser can't write to folders (Chrome and Edge can).";
     }
   }
 

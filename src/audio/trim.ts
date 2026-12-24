@@ -29,7 +29,7 @@ export function computeTrimBounds(
     return {
       start: 0,
       end: totalFrames,
-      warning: 'Entire file is below the silence threshold — not trimmed.',
+      warning: 'Not trimmed: the entire file is below the silence threshold',
     };
   }
 
@@ -41,7 +41,7 @@ export function computeTrimBounds(
     return {
       start: 0,
       end: totalFrames,
-      warning: 'Padding settings left no audio to keep — not trimmed.',
+      warning: 'Not trimmed: the padding settings left no audio to keep',
     };
   }
 

@@ -58,7 +58,7 @@ export function clampManualTrim(trim: SampleRange, totalFrames: number): TrimBou
   const start = Math.max(0, Math.min(totalFrames, Math.round(trim.start)));
   const end = Math.max(start, Math.min(totalFrames, Math.round(trim.end)));
   if (end - start <= 0) {
-    return { start: 0, end: totalFrames, warning: 'Manual trim selected no audio — not trimmed.' };
+    return { start: 0, end: totalFrames, warning: 'Not trimmed: the manual trim selected no audio' };
   }
   return { start, end };
 }

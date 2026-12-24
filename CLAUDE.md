@@ -149,12 +149,12 @@ once.
 from the file header (`audio/sampleFormat.ts`: WAV incl. EXTENSIBLE/RF64, AIFF/AIFC,
 FLAC; first 64 KB, probed once in `app/fileEntries.ts` → `FileEntry.sourceFormat`, with
 a second small read past oversized MP3 ID3 tags). WAV output is 16-bit PCM by default;
-"Preserve Bit Depth" keeps the source format (8/16/24/32-bit int or 32-bit float).
+"Preserve bit depth" keeps the source format (8/16/24/32-bit int or 32-bit float).
 Conversions are surfaced in the editor size line, a `32f→16` tag in the file table, and
 the results summary. Integer output that would clip (a float source peaking above
-0 dBFS) is written as 32-bit float instead, with a "Kept 32-bit float — peaks +N dB…"
+0 dBFS) is written as 32-bit float instead, with a "Kept 32-bit float: peaks +N dB…"
 note (`outputContainer.ts::chooseOutputFormat`); the editor and size estimates use the
-preview/source peak to predict it, the table tags it `32f · avoids clip`.
+preview/source peak to predict it, the table tags it `32f, avoids clipping`.
 
 **File-system capability tiers** (`fs/capabilities.ts`): **Full** (Chrome, File System
 Access API) — true overwrite, directory-handle output writing.
@@ -224,7 +224,8 @@ folded into the web app rather than maintained separately:
   not yet analysed); results are cached so only detection-setting changes re-analyse.
 - **Overwrite confirmation** dialog before any in-place overwrite.
 - **KO II visual theme** (cream `#F5F0E8` / orange `#FF6B2B`, flat hairline chrome,
-  uppercase labels, monospace readouts) — tokens in `ui/styles/app.css` `:root`.
+  uppercase headings/buttons/column heads, sentence-case form labels and file names,
+  monospace readouts) — tokens in `ui/styles/app.css` `:root`.
 
 The JUCE app's detector (first/last sample above a peak threshold) was deliberately
 *not* ported — the web energy-envelope detector is kept.
