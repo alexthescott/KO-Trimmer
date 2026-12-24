@@ -4,6 +4,9 @@ import { frameCount } from '../../../audio/channels';
 import { computeAutoTrimBounds, type DetectionSettings } from '../../../audio/autoTrim';
 import type { TrimBounds } from '../../../audio/trim';
 
+/** Shortest range the handles can leave, so a trim is never effectively empty. */
+const MIN_TRIM_SEC = 0.001;
+
 export type TrimHandle = 'start' | 'end';
 
 /**
@@ -49,11 +52,12 @@ export class TrimState {
     if (!this.manual) this.current = this.autoRange();
   }
 
-  /** Moves a handle to `frame`, clamped to the file and never crossing the other handle. */
+  /** Moves a handle to `frame`, clamped to the file and always leaving at least MIN_TRIM_SEC. */
   moveHandle(handle: TrimHandle, frame: number): void {
     const clamped = Math.round(Math.max(0, Math.min(this.frames, frame)));
-    if (handle === 'start') this.current.start = Math.min(clamped, this.current.end - 1);
-    else this.current.end = Math.max(clamped, this.current.start + 1);
+    const minimum = Math.min(this.frames, Math.max(1, Math.round(this.audio.sampleRate * MIN_TRIM_SEC)));
+    if (handle === 'start') this.current.start = Math.max(0, Math.min(clamped, this.current.end - minimum));
+    else this.current.end = Math.min(this.frames, Math.max(clamped, this.current.start + minimum));
   }
 
   /** Moves a handle by `deltaFrames` (keyboard nudge), with moveHandle's clamping. */

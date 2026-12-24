@@ -14,21 +14,27 @@ import { canOverwrite } from '../../fs/overwriteWriter';
 import { isFileSystemAccessSupported } from '../../fs/capabilities';
 import type { FileEntry } from '../../app/types';
 
+/** Less of the waveform editor than this on screen counts as hidden. */
+const MIN_EDITOR_VISIBLE_PX = 200;
+
 export class MainView {
   element: HTMLElement;
+  private dropZone: DropZone;
   private fileTable: FileTable;
   private settingsPanel: SettingsPanel;
   private waveformEditor: WaveformEditor;
   private outputLocationEl: HTMLElement;
   private batchEstimateEl: HTMLElement;
+  private actionRow: HTMLElement;
   private processButton: HTMLButtonElement;
   private clearButton: HTMLButtonElement;
   private estimates = new EstimateScheduler({
-    current: () => ({ files: appState.files, settings: appState.settings }),
+    current: () => ({ files: appState.pendingFiles, settings: appState.settings }),
     listener: {
       onEmpty: () => (this.batchEstimateEl.textContent = ''),
       onPending: () => (this.batchEstimateEl.textContent = 'Estimating…'),
       onFile: (id, estimate) => this.fileTable.setEstimate(id, estimate),
+      onUnreadable: (id) => this.fileTable.setUnreadable(id),
       onTotal: (estimate) => this.renderBatchEstimate(estimate),
     },
   });
@@ -38,12 +44,14 @@ export class MainView {
     this.waveformEditor = new WaveformEditor();
     this.fileTable = new FileTable({
       onSelect: (file: FileEntry) => void this.waveformEditor.show(file),
+      onRowClick: () => this.revealEditor(),
+      sorting: { current: () => appState.sort, onSort: (key) => appState.sortBy(key) },
       onRemove: (file: FileEntry) => this.removeFile(file),
       preserveBitDepth: appState.settings.preserveBitDepth,
     });
     this.settingsPanel = new SettingsPanel();
 
-    const dropZone = new DropZone();
+    this.dropZone = new DropZone();
 
     this.outputLocationEl = h('p', { class: 'muted' });
     this.batchEstimateEl = h('span', { class: 'readout muted' });
@@ -72,23 +80,24 @@ export class MainView {
 
     const filePanel = h('div', { class: 'panel' }, [
       h('h2', {}, ['Files']),
-      dropZone.element,
-      this.fileTable.element,
+      this.dropZone.element,
+      h('div', { class: 'file-scroll' }, [this.fileTable.element]),
       h('div', { class: 'button-row' }, [this.clearButton, chooseOutputButton, this.outputLocationEl]),
     ]);
 
-    const actionRow = h('div', { class: 'action-row' }, [this.batchEstimateEl, this.processButton]);
+    this.actionRow = h('div', { class: 'action-row' }, [this.batchEstimateEl, this.processButton]);
 
     this.element = h('main', { class: 'layout' }, [
       h('div', { class: 'main-column' }, [
         filePanel,
         this.waveformEditor.element,
         this.settingsPanel.element,
-        actionRow,
+        this.actionRow,
       ]),
     ]);
 
     this.fileTable.render(appState.files);
+    if (appState.files.length > 0) this.fileTable.select((appState.pendingFiles[0] ?? appState.files[0]).id);
     this.updateButtons();
     this.updateOutputLocation();
     this.estimates.schedule();
@@ -104,10 +113,12 @@ export class MainView {
       }),
       appEvents.on('file-updated', ({ file }) => {
         this.fileTable.updateRow(file);
+        this.updateButtons();
         this.estimates.schedule();
       }),
       appEvents.on('settings-changed', ({ settings }) => {
         this.fileTable.setPreserveBitDepth(settings.preserveBitDepth);
+        this.updateOutputLocation();
         this.estimates.schedule();
       }),
     );
@@ -116,9 +127,11 @@ export class MainView {
   }
 
   private updateButtons(): void {
-    const empty = appState.files.length === 0;
-    this.processButton.disabled = empty;
-    this.clearButton.disabled = empty;
+    const total = appState.files.length;
+    const pending = appState.pendingFiles.length;
+    this.processButton.disabled = pending === 0;
+    this.processButton.textContent = pending < total ? `Process remaining ${pending}` : 'Process files';
+    this.clearButton.disabled = total === 0;
   }
 
   // ---- keyboard (port of JUCE MainComponent::keyPressed) -------------------
@@ -161,7 +174,17 @@ export class MainView {
     if (hadFocus) this.fileTable.focusSelected(); // the removed row took the focus with it
   }
 
+  /** Stacked layouts can leave the editor below the fold, where picking a file would seem to do nothing. */
+  private revealEditor(): void {
+    const editor = this.waveformEditor.element;
+    const visibleBottom = this.actionRow.getBoundingClientRect().top;
+    if (editor.getBoundingClientRect().top < visibleBottom - MIN_EDITOR_VISIBLE_PX) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    editor.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
   private handleClear(): void {
+    if (appState.hasManualTrims && !confirm('Clear the list?\n\nThe trims you set by hand will be lost.')) return;
     this.waveformEditor.stop();
     this.fileTable.selectedId = null;
     appState.files.forEach((f) => evictDecoded(f.id));
@@ -175,7 +198,7 @@ export class MainView {
     // Before any confirm(): the permission prompt needs the click's user activation.
     await appState.prepareOutputRoot();
     if (appState.settings.overwrite) {
-      const count = appState.files.filter(canOverwrite).length;
+      const count = appState.pendingFiles.filter(canOverwrite).length;
       if (
         count > 0 &&
         !confirm(
@@ -193,11 +216,16 @@ export class MainView {
   // ---- batch size estimate ------------------------------------------------
 
   private renderBatchEstimate(estimate: BatchEstimate): void {
-    const { originalBytes, estimatedBytes, analysed, total } = estimate;
-    const partial = analysed < total ? ` (analysed ${analysed}/${total})` : '';
-    this.batchEstimateEl.textContent =
-      `${plural(total, 'file')} · ${formatBytes(originalBytes)} → ` +
-      `~${formatBytes(estimatedBytes)} (${formatSizeChange(originalBytes, estimatedBytes)})${partial}`;
+    const { originalBytes, estimatedBytes, analysed, unreadable, total } = estimate;
+    const checked = analysed + unreadable;
+    const parts = [plural(total, 'file')];
+    if (analysed > 0) {
+      const change = formatSizeChange(originalBytes, estimatedBytes);
+      parts.push(`${formatBytes(originalBytes)} → ~${formatBytes(estimatedBytes)} (${change})`);
+    }
+    if (unreadable > 0) parts.push(`${unreadable} can't be read`);
+    if (checked < total) parts.push(`analysed ${checked}/${total}`);
+    this.batchEstimateEl.textContent = parts.join(' · ');
   }
 
   // ---- output location ----------------------------------------------------
@@ -205,6 +233,10 @@ export class MainView {
   private updateOutputLocation(): void {
     if (appState.files.length === 0) {
       this.outputLocationEl.textContent = '';
+      return;
+    }
+    if (appState.overwritesEverything) {
+      this.outputLocationEl.textContent = 'Output: replaces the original files';
       return;
     }
     const folder = appState.outputFolderName;
@@ -227,6 +259,7 @@ export class MainView {
   destroy(): void {
     this.estimates.cancel();
     document.removeEventListener('keydown', this.handleKeyDown);
+    this.dropZone.destroy();
     this.waveformEditor.destroy();
     this.settingsPanel.destroy();
     this.unsubscribers.forEach((u) => u());

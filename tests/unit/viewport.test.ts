@@ -39,4 +39,13 @@ describe('Viewport', () => {
     v.pan(-1);
     expect(v.start).toBe(0);
   });
+
+  it('shifts by a proportion of the view, for dragging', () => {
+    const v = viewport();
+    v.zoom(0, 0.1);
+    v.shift(0.5);
+    expect([v.start, v.end]).toEqual([5000, 15_000]);
+    v.shift(-9);
+    expect(v.start).toBe(0);
+  });
 });

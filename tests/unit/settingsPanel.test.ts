@@ -24,6 +24,36 @@ describe('SettingsPanel preset select', () => {
   });
 });
 
+describe('SettingsPanel inputs', () => {
+  it('shows the value it actually uses after an out-of-range, fractional or blank entry', () => {
+    appState.updateSettings(DEFAULT_SETTINGS);
+    const panel = new SettingsPanel();
+    const input = panel.element.querySelector<HTMLInputElement>('#padding')!;
+    const enter = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+      return [input.value, appState.settings.paddingMs];
+    };
+    expect(enter('99999')).toEqual(['1000', 1000]);
+    expect(enter('-5')).toEqual(['0', 0]);
+    expect(enter('12.7')).toEqual(['13', 13]);
+    expect(enter('')).toEqual(['13', 13]);
+    panel.destroy();
+  });
+
+  it('resets every setting, and only offers to when one differs', () => {
+    appState.updateSettings({ ...DEFAULT_SETTINGS, speedSemitones: 12, overwrite: true });
+    const panel = new SettingsPanel();
+    const reset = panel.element.querySelector<HTMLButtonElement>('.panel-header button')!;
+    expect(reset.disabled).toBe(false);
+    reset.click();
+    expect(appState.settings).toEqual(DEFAULT_SETTINGS);
+    expect(panel.element.querySelector<HTMLInputElement>('#speed')!.value).toBe('0');
+    expect(reset.disabled).toBe(true);
+    panel.destroy();
+  });
+});
+
 describe('SettingsPanel labels', () => {
   it('ties every control to a label and to help text that exists', () => {
     const panel = new SettingsPanel();

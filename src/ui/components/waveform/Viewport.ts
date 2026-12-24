@@ -49,7 +49,12 @@ export class Viewport implements SampleRange {
 
   /** Shifts the view a fixed fraction of its width; the sign of `direction` picks the side. */
   pan(direction: number): void {
-    const delta = Math.sign(direction) * this.range * PAN_FRACTION;
+    this.shift(Math.sign(direction) * PAN_FRACTION);
+  }
+
+  /** Slides the view by a proportion of its width (positive shows later samples). */
+  shift(proportion: number): void {
+    const delta = proportion * this.range;
     this.start += delta;
     this.end += delta;
     this.clamp();

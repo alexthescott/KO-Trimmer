@@ -26,11 +26,14 @@ export interface FileEstimate {
 }
 
 export interface BatchEstimate {
+  /** Source bytes of every file not known to be unreadable. */
   originalBytes: number;
-  /** Sum of per-file estimates, extrapolated by bytes over any not yet (or not) decodable. */
+  /** Sum of per-file estimates, extrapolated by bytes over any not analysed yet. */
   estimatedBytes: number;
   /** Files with a per-file estimate so far. */
   analysed: number;
+  /** Files that couldn't be decoded; left out of both byte totals. */
+  unreadable: number;
   total: number;
 }
 
@@ -43,6 +46,8 @@ export interface BatchEstimate {
  */
 export class BatchEstimator {
   private summaries = new Map<string, DecodeSummary>();
+  /** Files that failed to decode, by id: no setting will change that, so they aren't retried. */
+  private unreadable = new Set<string>();
   private generation = 0;
 
   constructor(private readonly analyse: Analyser = analyseEntry) {}
@@ -53,21 +58,35 @@ export class BatchEstimator {
     settings: ProcessingSettings,
     onFile: (id: string, estimate: FileEstimate) => void,
     onProgress: (progress: BatchEstimate) => void,
+    onUnreadable: (id: string) => void = () => {},
   ): Promise<BatchEstimate | null> {
     const generation = ++this.generation;
     const { thresholdDb, minDurationMs, paddingMs } = settings;
     const detection: DetectionSettings = { thresholdDb, minDurationMs, paddingMs };
     const detectKey = `${thresholdDb}|${minDurationMs}|${paddingMs}`;
-    const originalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    let originalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    let unreadable = 0;
     const samples: BatchEstimateSample[] = [];
     const summarize = (): BatchEstimate => ({
       originalBytes,
       estimatedBytes: extrapolateBatchEstimate(samples, originalBytes),
       analysed: samples.length,
+      unreadable,
       total: files.length,
     });
 
+    const skipUnreadable = (file: FileEntry) => {
+      unreadable++;
+      originalBytes -= file.size;
+      onUnreadable(file.id);
+      onProgress(summarize());
+    };
+
     for (const file of files) {
+      if (this.unreadable.has(file.id)) {
+        skipUnreadable(file);
+        continue;
+      }
       let info = this.summaries.get(file.id);
       const needsAuto = !file.manualTrim && !info?.autoFrames.has(detectKey);
       if (!info || needsAuto) {
@@ -75,6 +94,9 @@ export class BatchEstimator {
         try {
           analysis = await this.analyse(file, detection);
         } catch {
+          if (generation !== this.generation) return null;
+          this.unreadable.add(file.id);
+          skipUnreadable(file);
           continue;
         }
         if (generation !== this.generation) return null;
@@ -108,6 +130,7 @@ export class BatchEstimator {
 
   forget(liveIds: Set<string>): void {
     for (const id of this.summaries.keys()) if (!liveIds.has(id)) this.summaries.delete(id);
+    for (const id of this.unreadable) if (!liveIds.has(id)) this.unreadable.delete(id);
   }
 
   cancel(): void {

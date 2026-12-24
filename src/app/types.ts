@@ -47,6 +47,8 @@ export interface ProcessStats {
   exceedsKoIILength: boolean;
   /** Integer output would have clipped, so 32-bit float was written instead. */
   keptFloatToAvoidClipping: boolean;
+  /** Nothing was cut: detection found only silence, or no audio to keep (the warning says which). */
+  notTrimmed?: boolean;
   /** Set for WAV output when the source bit depth is known. */
   sourceFormat?: SampleFormat;
   outputFormat?: SampleFormat;
@@ -62,6 +64,8 @@ export interface FileEntry {
   status: FileStatus;
   error?: string;
   warning?: string;
+  /** The source file on disk was replaced, so `file` can no longer be read. */
+  overwritten?: boolean;
   outputName?: string;
   stats?: ProcessStats;
   stage?: ProcessingStage;

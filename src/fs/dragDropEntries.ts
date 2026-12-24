@@ -31,6 +31,11 @@ function hasSupportedExtension(name: string): boolean {
   return (SUPPORTED_EXTENSIONS as readonly string[]).includes(extensionOf(name));
 }
 
+/** For plain file inputs, which hand over everything: keeps audio outside any `_trimmed` output folder. */
+export function isUsableSample({ name, relativePath }: DroppedEntry): boolean {
+  return hasSupportedExtension(name) && !relativePath.split('/').slice(0, -1).some(isOutputFolder);
+}
+
 function isOutputFolder(name: string): boolean {
   return name.endsWith(TRIMMED_SUFFIX);
 }

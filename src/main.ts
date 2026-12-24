@@ -25,7 +25,7 @@ function showMain(): void {
 
 function showProcessing(): void {
   currentView?.destroy();
-  const processingView = new ProcessingView(appState.files, () => {
+  const processingView = new ProcessingView(appState.startRun(), () => {
     showMain();
     // The controls that had focus are gone; continue from the top of the main view.
     root.querySelector<HTMLElement>('.drop-zone button')?.focus();
@@ -39,8 +39,23 @@ function renderBody(viewEl: HTMLElement): void {
   root.replaceChildren(renderHeader(), viewEl);
 }
 
+/** Reloading or closing would lose a run in progress or hand-set trims, neither of which is saved. */
+function hasUnsavedWork(): boolean {
+  return (currentView instanceof ProcessingView && currentView.running) || appState.hasManualTrims;
+}
+
 async function bootstrap(): Promise<void> {
   showMain();
+
+  window.addEventListener('beforeunload', (e) => {
+    if (hasUnsavedWork()) e.preventDefault();
+  });
+  // A file dropped where nothing takes it would otherwise replace the app in this tab.
+  for (const type of ['dragover', 'drop'] as const) {
+    window.addEventListener(type, (e) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    });
+  }
 
   if (loadShowWelcome()) openWelcomeDialog();
 

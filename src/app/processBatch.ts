@@ -21,6 +21,12 @@ export interface BatchSummary {
   processedCount: number;
   skippedCount: number;
   errorCount: number;
+  /** Paths of the files that failed, grouped by error message. */
+  failures: Map<string, string[]>;
+  /** Sources replaced in place; the other outputs went to the sink. */
+  overwrittenCount: number;
+  /** Written, but with nothing cut (e.g. a silent file). */
+  notTrimmedNames: string[];
   originalBytes: number;
   outputBytes: number;
   /** Outputs still over the KO II length limit after processing. */
@@ -53,7 +59,8 @@ interface BatchRun {
   pool: JobRunner;
 }
 
-type FileOutcome = { kind: 'done'; result: JobResult } | { kind: 'skipped' } | { kind: 'error'; message: string };
+type FileOutcome =
+  { kind: 'done'; result: JobResult; overwritten: boolean } | { kind: 'skipped' } | { kind: 'error'; message: string };
 
 const NOT_OVERWRITTEN_WARNING =
   'Original not overwritten: the output is a different format, so it was saved as a new file';
@@ -71,7 +78,7 @@ export async function processBatch(request: BatchRequest): Promise<BatchSummary>
     onFileUpdate(file.id, { status: 'processing' });
     const outcome = await processFile(file, run);
     onFileUpdate(file.id, outcomePatch(outcome));
-    tally(summary, outcome);
+    tally(summary, file, outcome);
   });
   signal.removeEventListener('abort', onAbort);
   pool.terminate();
@@ -91,7 +98,7 @@ async function processFile(file: FileEntry, run: BatchRun): Promise<FileOutcome>
   try {
     const result = await runJob(file, run);
     if (result.aborted) return { kind: 'skipped' };
-    return { kind: 'done', result: await writeOutput(file, result, run) };
+    return { kind: 'done', ...(await writeOutput(file, result, run)) };
   } catch (err) {
     return run.signal.aborted ? { kind: 'skipped' } : { kind: 'error', message: errorMessage(err) };
   }
@@ -123,14 +130,19 @@ async function decodeOnMainThread(file: FileEntry): Promise<JobSource> {
 }
 
 /** Overwrites the source when enabled and possible, else writes to the sink; returns the result with any added warning. */
-async function writeOutput(file: FileEntry, result: JobResult, { settings, outputSink }: BatchRun): Promise<JobResult> {
+async function writeOutput(
+  file: FileEntry,
+  result: JobResult,
+  { settings, outputSink }: BatchRun,
+): Promise<{ result: JobResult; overwritten: boolean }> {
   if (settings.overwrite && canOverwrite(file)) {
     await overwriteSourceFile(file.fileHandle, result.bytes);
-    return result;
+    return { result, overwritten: true };
   }
   await outputSink.write(deriveOutputRelativePath(file, result.outputName), result.bytes);
-  if (!settings.overwrite) return result;
-  return { ...result, warning: [result.warning, NOT_OVERWRITTEN_WARNING].filter(Boolean).join(' · ') };
+  if (!settings.overwrite) return { result, overwritten: false };
+  const warning = [result.warning, NOT_OVERWRITTEN_WARNING].filter(Boolean).join(' · ');
+  return { result: { ...result, warning }, overwritten: false };
 }
 
 /** Strips the top-level root folder segment, keeping any deeper subfolder structure. */
@@ -144,7 +156,7 @@ function outcomePatch(outcome: FileOutcome): Partial<FileEntry> {
   switch (outcome.kind) {
     case 'done': {
       const { outputName, stats, warning } = outcome.result;
-      return { status: 'done', outputName, stats, warning, stage: undefined };
+      return { status: 'done', outputName, stats, warning, stage: undefined, overwritten: outcome.overwritten };
     }
     case 'skipped':
       return { status: 'skipped' };
@@ -153,17 +165,20 @@ function outcomePatch(outcome: FileOutcome): Partial<FileEntry> {
   }
 }
 
-function tally(summary: BatchSummary, outcome: FileOutcome): void {
+function tally(summary: BatchSummary, file: FileEntry, outcome: FileOutcome): void {
   if (outcome.kind === 'skipped') {
     summary.skippedCount++;
     return;
   }
   if (outcome.kind === 'error') {
     summary.errorCount++;
+    summary.failures.set(outcome.message, [...(summary.failures.get(outcome.message) ?? []), file.relativePath]);
     return;
   }
   const { stats, outputName } = outcome.result;
   summary.processedCount++;
+  if (outcome.overwritten) summary.overwrittenCount++;
+  if (stats.notTrimmed) summary.notTrimmedNames.push(file.relativePath);
   summary.originalBytes += stats.originalBytes;
   summary.outputBytes += stats.outputBytes;
   if (stats.exceedsKoIILength) summary.overKoIILengthNames.push(outputName);
@@ -180,6 +195,9 @@ function emptySummary(): BatchSummary {
     processedCount: 0,
     skippedCount: 0,
     errorCount: 0,
+    failures: new Map(),
+    overwrittenCount: 0,
+    notTrimmedNames: [],
     originalBytes: 0,
     outputBytes: 0,
     overKoIILengthNames: [],

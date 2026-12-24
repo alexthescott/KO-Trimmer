@@ -69,21 +69,29 @@ describe('BatchEstimator', () => {
     expect(perFile.mock.calls[0][1].bytes).toBe(44 + 8000 * 2);
   });
 
-  it('extrapolates over files that fail to decode', async () => {
+  it('reports undecodable files once each, leaves them out of the totals, and never retries them', async () => {
     analyse.mockImplementation(async (file, detection) => {
       if (file.id === 'bad') throw new Error('unsupported');
       return analyseAudio(paddedTone(), detection);
     });
     const perFile = vi.fn();
-    const result = await new BatchEstimator(analyse).estimate(
-      [entry('good'), entry('bad')],
-      DEFAULT_SETTINGS,
-      perFile,
-      noop,
-    );
+    const onUnreadable = vi.fn();
+    const estimator = new BatchEstimator(analyse);
+    const files = [entry('good'), entry('bad')];
+    const result = await estimator.estimate(files, DEFAULT_SETTINGS, perFile, noop, onUnreadable);
     const goodBytes = perFile.mock.calls[0][1].bytes;
-    // Same-sized sources, so the undecodable one is assumed to shrink by the same ratio.
-    expect(result).toMatchObject({ analysed: 1, total: 2, estimatedBytes: 2 * goodBytes });
+    expect(result).toEqual({
+      analysed: 1,
+      unreadable: 1,
+      total: 2,
+      originalBytes: 48_044,
+      estimatedBytes: goodBytes,
+    });
+    expect(onUnreadable.mock.calls).toEqual([['bad']]);
+
+    await estimator.estimate(files, { ...DEFAULT_SETTINGS, thresholdDb: -30 }, noop, noop, onUnreadable);
+    expect(analyse.mock.calls.filter(([file]) => file.id === 'bad')).toHaveLength(1);
+    expect(onUnreadable).toHaveBeenCalledTimes(2);
   });
 
   it('predicts the normalized peak (for the clip tag and float-size estimate) when Normalize is on', async () => {

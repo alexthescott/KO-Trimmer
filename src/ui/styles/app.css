@@ -286,6 +286,10 @@ button.icon-button:hover {
   letter-spacing: 0;
 }
 
+.coarse-pointer {
+  display: none;
+}
+
 .muted {
   color: var(--text-dim);
   font-size: 0.75rem;
@@ -346,6 +350,15 @@ button.icon-button:hover {
   margin: 0;
 }
 
+.drop-notice {
+  margin: var(--s2) 0 0;
+  color: var(--accent-ink);
+}
+
+.drop-notice:empty {
+  display: none;
+}
+
 /* ---- settings ---- */
 .preset-field {
   margin-bottom: var(--s4);
@@ -366,6 +379,7 @@ button.icon-button:hover {
 }
 
 .field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
@@ -398,6 +412,19 @@ button.icon-button:hover {
 
 .field input[type='number'] {
   text-align: right;
+}
+
+/* Drawn here because Safari ignores min-height on its native menu buttons. */
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding-right: var(--s5);
+  text-overflow: ellipsis;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--text) 50%) right 14px center / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--text) 50%) right 9px center / 5px 5px no-repeat,
+    var(--bg);
 }
 
 .field input:disabled,
@@ -504,11 +531,25 @@ input[type='checkbox'] {
 }
 
 /* ---- file table ---- */
+/* Long lists scroll in here instead of pushing everything below off the page. */
+.file-scroll {
+  max-height: clamp(200px, 50vh, 520px);
+  margin-top: var(--s3);
+  overflow-y: auto;
+  scroll-padding-top: 32px; /* the sticky column heads */
+}
+
+.file-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-elevated);
+}
+
 .file-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-readout);
-  margin-top: var(--s3);
 }
 
 .file-table th,
@@ -523,7 +564,9 @@ input[type='checkbox'] {
   text-align: right;
 }
 
+/* A long status message wraps rather than squeezing the file name. */
 .file-table td:first-child {
+  width: 45%;
   overflow-wrap: anywhere;
 }
 
@@ -543,8 +586,7 @@ input[type='checkbox'] {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
 }
 
-.file-table .size-cell,
-.file-table .status {
+.file-table .size-cell {
   white-space: nowrap;
 }
 
@@ -561,9 +603,30 @@ input[type='checkbox'] {
   font-size: var(--fs-label);
   border: 1px solid var(--accent-ink);
   color: var(--accent-ink);
+  white-space: nowrap;
 }
 
-.status::before {
+button.sort-button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+button.sort-button:hover {
+  background: none;
+  color: var(--text);
+}
+
+.status-label {
+  white-space: nowrap;
+}
+
+.status-detail {
+  font-weight: 400;
+}
+
+.status-label::before {
   content: '';
   display: inline-block;
   width: var(--s2);
@@ -578,7 +641,8 @@ input[type='checkbox'] {
 .status-skipped {
   color: var(--text-dim);
 }
-.status-processing {
+.status-processing,
+.status-warning {
   color: var(--accent-ink);
 }
 .status-done {
@@ -651,11 +715,33 @@ input[type='checkbox'] {
   margin-top: var(--s3);
 }
 
-.wave-controls small {
+.zoom-buttons {
+  display: flex;
+  gap: var(--s1);
   margin-left: auto;
 }
 
+.zoom-buttons button {
+  min-width: 32px;
+  padding: 0;
+  font-size: var(--fs-body);
+}
+
+.wave-controls small {
+  flex-basis: 100%;
+}
+
+.waveform-editor {
+  scroll-margin-top: var(--s2);
+}
+
 /* ---- processing ---- */
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
 .progress-bar {
   background: var(--bg);
   border: 1px solid var(--line);
@@ -670,23 +756,15 @@ input[type='checkbox'] {
   transition: width 0.1s linear;
 }
 
-.log {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  padding: var(--s2);
-  margin-top: var(--s3);
-  max-height: 120px;
-  overflow-y: auto;
-  font-family: var(--mono);
-  font-size: var(--fs-readout);
-  white-space: pre-wrap;
-}
-
-.log:empty {
-  display: none;
-}
-
 /* ---- dialogs ---- */
+.name-list {
+  max-height: 144px;
+  margin: 0 0 var(--s3);
+  padding-left: var(--s4);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -745,11 +823,10 @@ input[type='checkbox'] {
     max-height: calc(100vh - 2 * var(--s4));
     overflow-y: auto;
   }
-  .main-column:has(> .waveform-editor) .file-table th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--bg-elevated);
+  /* The whole panel scrolls here, so the list doesn't need its own box. */
+  .main-column:has(> .waveform-editor) .file-scroll {
+    max-height: none;
+    overflow: visible;
   }
   .main-column:has(> .waveform-editor) > :first-child > .button-row {
     position: sticky;
@@ -762,33 +839,58 @@ input[type='checkbox'] {
 @media (max-width: 720px) {
   .layout {
     flex-direction: column;
+    align-items: stretch;
   }
   .settings-grid {
     grid-template-columns: 1fr;
   }
-  .wave-controls small {
-    margin-left: 0;
-  }
 }
 
 @media (max-width: 560px) {
+  /* Rows stack, so of the heads only the sort buttons still mean anything. */
   .file-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    background: var(--bg-elevated);
   }
+  .file-table thead tr {
+    display: flex;
+    justify-content: space-between;
+  }
+  .file-table thead th {
+    border: 0;
+  }
+  .file-table thead th:not(:has(button)) {
+    display: none;
+  }
+  .file-table,
+  .file-table tbody {
+    display: block;
+  }
+  /* Name and remove button, then size and status, which wraps below the size when it must. */
   .file-table tbody tr {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
+    display: flex;
+    flex-wrap: wrap;
     border-bottom: 1px solid var(--border);
   }
   .file-table td {
     border: 0;
   }
   .file-table td:first-child {
-    grid-column: 1 / -1;
+    flex: 1 1 calc(100% - 60px);
+    width: auto;
+  }
+  .file-table .row-action {
+    width: auto;
+  }
+  .file-table .size-cell,
+  .file-table .status {
+    order: 1;
+  }
+  .file-table .status {
+    margin-left: auto;
   }
   .file-table tbody tr {
     align-items: center;
@@ -802,7 +904,33 @@ input[type='checkbox'] {
   }
 }
 
+/* A phone on its side: the Process bar and header give their height back to the content. */
+@media (max-height: 480px) {
+  #app {
+    padding-top: var(--s2);
+    gap: var(--s2);
+  }
+  .action-row {
+    padding: var(--s1) 0;
+  }
+  button.primary {
+    padding-block: var(--s1);
+  }
+  .drop-zone {
+    padding: var(--s2);
+  }
+}
+
 @media (pointer: coarse) {
+  .fine-pointer {
+    display: none;
+  }
+  .coarse-pointer {
+    display: inline;
+  }
+  .zoom-buttons button {
+    min-width: 44px;
+  }
   button,
   .field select,
   .field input[type='number'] {

@@ -69,13 +69,14 @@ async function run(
   files: FileEntry[],
   respond: (job: QueuedJob) => Promise<JobResult>,
   signal = new AbortController().signal,
+  settings = DEFAULT_SETTINGS,
 ) {
   const { pool, jobs } = fakePool(respond);
   const sink = fakeSink();
   const updates = new Map<string, Partial<FileEntry>>();
   const summary = await processBatch({
     files,
-    settings: DEFAULT_SETTINGS,
+    settings,
     outputSink: sink,
     signal,
     onFileUpdate: (id, patch) => updates.set(id, { ...updates.get(id), ...patch }),
@@ -127,6 +128,24 @@ describe('processBatch', () => {
     });
     expect(summary).toMatchObject({ processedCount: 1, errorCount: 1 });
     expect(updates.get('bad.wav')).toMatchObject({ status: 'error', error: 'corrupt header' });
+    expect([...summary.failures]).toEqual([['corrupt header', ['bad.wav']]]);
+  });
+
+  it('marks files replaced in place, apart from those written elsewhere', async () => {
+    const writable = { write: vi.fn(async () => {}), close: vi.fn(async () => {}) };
+    const fileHandle = {
+      queryPermission: async () => 'granted',
+      createWritable: async () => writable,
+    } as unknown as FileSystemFileHandle;
+    const files = [entry('a.wav', { fileHandle }), entry('b.flac', { fileHandle })];
+    const { summary, updates, sink } = await run(files, async (job) => result(job.fileId), undefined, {
+      ...DEFAULT_SETTINGS,
+      overwrite: true,
+    });
+    expect(summary).toMatchObject({ processedCount: 2, overwrittenCount: 1 });
+    expect(updates.get('a.wav')?.overwritten).toBe(true);
+    expect(updates.get('b.flac')?.overwritten).toBe(false);
+    expect(sink.written).toEqual(['b_trimmed.wav']);
   });
 
   it('counts KO II overruns, kept-float files, and format conversions', async () => {

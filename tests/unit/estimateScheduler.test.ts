@@ -5,7 +5,7 @@ import type { BatchEstimate } from '../../src/app/batchEstimate';
 import { DEFAULT_SETTINGS } from '../../src/settings/defaults';
 
 const file = (id: string) => ({ id }) as FileEntry;
-const total: BatchEstimate = { originalBytes: 10, estimatedBytes: 5, analysed: 1, total: 1 };
+const total: BatchEstimate = { originalBytes: 10, estimatedBytes: 5, analysed: 1, unreadable: 0, total: 1 };
 
 function setup(files: FileEntry[]) {
   const state = { files, settings: DEFAULT_SETTINGS };
@@ -18,7 +18,7 @@ function setup(files: FileEntry[]) {
     forget: vi.fn(),
     cancel: vi.fn(),
   };
-  const listener = { onEmpty: vi.fn(), onPending: vi.fn(), onFile: vi.fn(), onTotal: vi.fn() };
+  const listener = { onEmpty: vi.fn(), onPending: vi.fn(), onFile: vi.fn(), onUnreadable: vi.fn(), onTotal: vi.fn() };
   const scheduler = new EstimateScheduler({ current: () => state, listener, estimator, debounceMs: 300 });
   return { state, estimator, listener, scheduler };
 }

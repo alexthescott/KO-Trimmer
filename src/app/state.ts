@@ -1,12 +1,15 @@
 import type { FileEntry, ProcessingSettings } from './types';
+import { sortFiles, type FileSort } from './fileSort';
 import { appEvents } from './events';
 import { loadSettings, saveSettings } from '../settings/settingsManager';
 import { defaultOutputFolderName, resolveDefaultOutputRoot } from '../fs/directoryPicker';
+import { canOverwrite } from '../fs/overwriteWriter';
 import { ensureReadWrite } from '../fs/permissions';
 
 class AppState {
   settings: ProcessingSettings = loadSettings();
   files: FileEntry[] = [];
+  sort: FileSort = { key: 'name', descending: false };
   /** Where the current run writes outputs (set by prepareOutputRoot); undefined means ZIP download. */
   outputRootHandle?: FileSystemDirectoryHandle;
   /** Picked/dropped source folder; its `<name>_trimmed` subfolder is the default output. */
@@ -33,8 +36,41 @@ class AppState {
   addFiles(newFiles: FileEntry[]): void {
     const existingKeys = new Set(this.files.map(fileKey));
     const deduped = newFiles.filter((f) => !existingKeys.has(fileKey(f)));
-    this.files = [...this.files, ...deduped];
-    appEvents.emit('files-changed', { files: this.files });
+    this.setFiles(sortFiles([...this.files, ...deduped], this.sort));
+  }
+
+  /** Sorts by `key`; asking for the current key again reverses it. */
+  sortBy(key: FileSort['key']): void {
+    this.sort = { key, descending: this.sort.key === key && !this.sort.descending };
+    this.setFiles(sortFiles(this.files, this.sort));
+  }
+
+  /** Files a run would process: everything not already done by a stopped run. */
+  get pendingFiles(): FileEntry[] {
+    return this.files.filter((f) => f.status !== 'done');
+  }
+
+  get hasManualTrims(): boolean {
+    return this.files.some((f) => f.manualTrim);
+  }
+
+  /** Clears the previous run's outcome from every pending file, and returns them. */
+  startRun(): FileEntry[] {
+    this.files = this.files.map((f) => (f.status === 'done' ? f : requeued(f)));
+    return this.pendingFiles;
+  }
+
+  /**
+   * Tidies the list after a run. A completed one keeps only the files that failed. A
+   * stopped one keeps everything still usable, so the rest can be run; overwritten
+   * sources are dropped, since the originals they were read from are gone.
+   */
+  settleRun(aborted: boolean): void {
+    const files = aborted
+      ? this.files.filter((f) => !f.overwritten).map((f) => (f.status === 'skipped' ? requeued(f) : f))
+      : this.files.filter((f) => f.status === 'error');
+    if (files.some((f) => f.status !== 'done')) this.setFiles(files);
+    else this.clearFiles();
   }
 
   clearFiles(): void {
@@ -62,7 +98,8 @@ class AppState {
   updateFile(id: string, patch: Partial<FileEntry>): void {
     const idx = this.files.findIndex((f) => f.id === id);
     if (idx < 0) return;
-    const file = { ...this.files[idx], ...patch };
+    let file = { ...this.files[idx], ...patch };
+    if ('manualTrim' in patch) file = requeued(file); // its finished output no longer matches
     this.files = this.files.slice();
     this.files[idx] = file;
     appEvents.emit('file-updated', { file });
@@ -71,6 +108,10 @@ class AppState {
   updateSettings(patch: Partial<ProcessingSettings>): void {
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
+    // Outputs from a stopped run no longer match, so those files are due again.
+    if (this.files.some((f) => f.status === 'done')) {
+      this.setFiles(this.files.map((f) => (f.status === 'done' ? requeued(f) : f)));
+    }
     appEvents.emit('settings-changed', { settings: this.settings });
   }
 
@@ -84,6 +125,11 @@ class AppState {
 
   setOutputRoot(handle: FileSystemDirectoryHandle): void {
     this.outputRootOverride = handle;
+  }
+
+  /** Every pending file will be replaced in place, so nothing goes to the output folder or ZIP. */
+  get overwritesEverything(): boolean {
+    return this.settings.overwrite && this.pendingFiles.every(canOverwrite);
   }
 
   /** Folder name outputs will be written to, or undefined for a ZIP download. */
@@ -103,11 +149,16 @@ class AppState {
     if (!target) return;
     try {
       if (!(await ensureReadWrite(target))) return;
+      if (this.overwritesEverything) return; // don't leave an empty output folder behind
       this.outputRootHandle = this.outputRootOverride ?? (await resolveDefaultOutputRoot(target));
     } catch (err) {
       console.warn('Output folder unavailable; falling back to ZIP download.', err);
     }
   }
+}
+
+function requeued(file: FileEntry): FileEntry {
+  return { ...file, status: 'queued', error: undefined, warning: undefined, stats: undefined, stage: undefined };
 }
 
 function fileKey(f: FileEntry): string {

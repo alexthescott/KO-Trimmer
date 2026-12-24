@@ -50,7 +50,8 @@ src/
               (progressive per-file + whole-batch size estimate; injectable Analyser),
               analysisClient.ts (runs each estimate analysis in analysis.worker.ts),
               estimateScheduler.ts
-              (debounces/cancels estimate runs for MainView), fileNames.ts (the one
+              (debounces/cancels estimate runs for MainView), fileSort.ts (natural name /
+              size order of the list), fileNames.ts (the one
               name/extension splitter), errors.ts (errorMessage), fileEntries.ts,
               types.ts (incl. SampleRange)
   audio/      pure DSP: energyEnvelope, silenceDetector, trim, mono, speedResample,
@@ -203,7 +204,7 @@ A native JUCE/C++ rewrite targeting the KO II existed outside this repo; its UX 
 folded into the web app rather than maintained separately:
 
 - **Waveform editor** (`ui/components/WaveformEditor.ts`): before/after canvases,
-  draggable green/red trim handles, wheel zoom around cursor, shift/horizontal-wheel
+  draggable green/red trim handles, wheel zoom around cursor, drag or shift/horizontal-wheel
   pan, double-click a handle (or Reset trim) to revert to auto, double-click the waveform to reset zoom.
 - **Per-file manual trim overrides**: `FileEntry.manualTrim` (source samples, end
   exclusive) is passed through the worker to `runPipeline`, which uses it in place of
@@ -223,6 +224,23 @@ folded into the web app rather than maintained separately:
   streaming each row's estimate and a running total (extrapolated by bytes over files
   not yet analysed); results are cached so only detection-setting changes re-analyse.
 - **Overwrite confirmation** dialog before any in-place overwrite.
+- **Touch**: pinch or the − / + buttons zoom the waveform, dragging it pans; copy that only
+  suits a mouse or a finger goes in `.fine-pointer` / `.coarse-pointer`.
+
+### Batch lifecycle (`app/state.ts`)
+
+- A run takes `startRun()`: every file not already `done`. `settleRun(aborted)` tidies up
+  after: a completed run keeps only failed files; a stopped one keeps the rest queued, so
+  Process resumes ("Process remaining N"). Changing a setting or a file's trim re-queues
+  its finished output. Overwritten sources leave the list, because their `File` snapshot
+  can no longer be read.
+- Results list failures by name and reason, plus files that were not trimmed.
+- The processing table scrolls in a fixed box that follows the latest finished file until
+  the user scrolls away.
+- Every way of adding files goes through `isUsableSample`; `<input>` pickers return
+  everything in a folder.
+- Leaving the page warns during a run or when there are manual trims; Clear all asks when
+  there are manual trims. The whole window accepts drops.
 - **KO II visual theme** (cream `#F5F0E8` / orange `#FF6B2B`, flat hairline chrome,
   uppercase headings/buttons/column heads, sentence-case form labels and file names,
   monospace readouts) — tokens in `ui/styles/app.css` `:root`.

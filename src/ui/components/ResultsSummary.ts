@@ -9,9 +9,12 @@ import type { BatchSummary } from '../../app/processBatch';
  */
 export function renderResultsSummary(summary: BatchSummary, outputDescription: string): HTMLElement {
   const rows: HTMLElement[] = [h('p', {}, [`Processed: ${summary.processedCount}`])];
-  if (summary.skippedCount > 0) rows.push(h('p', {}, [`Skipped: ${summary.skippedCount}`]));
+  if (summary.skippedCount > 0) rows.push(h('p', {}, [`Not processed: ${summary.skippedCount}`]));
   if (summary.errorCount > 0) {
     rows.push(h('p', { style: 'color:var(--danger)' }, [`Failed: ${summary.errorCount}`]));
+    for (const [message, paths] of summary.failures) {
+      rows.push(h('p', { class: 'muted' }, [message]), nameList(paths));
+    }
   }
   if (summary.originalBytes > 0) {
     rows.push(
@@ -19,6 +22,15 @@ export function renderResultsSummary(summary: BatchSummary, outputDescription: s
         `${formatBytes(summary.originalBytes)} → ${formatBytes(summary.outputBytes)} ` +
           `(${formatSizeChange(summary.originalBytes, summary.outputBytes)})`,
       ]),
+    );
+  }
+  if (summary.notTrimmedNames.length > 0) {
+    const count = summary.notTrimmedNames.length;
+    rows.push(
+      h('p', { style: 'color:var(--warning)' }, [
+        `${plural(count, 'file')} not trimmed, because no audio was found above the threshold:`,
+      ]),
+      nameList(summary.notTrimmedNames),
     );
   }
   for (const [conversion, count] of Object.entries(summary.formatConversions)) {
@@ -40,11 +52,7 @@ export function renderResultsSummary(summary: BatchSummary, outputDescription: s
         h('p', {}, [
           `${plural(overLength.length, 'file')} still over ${KO_II_MAX_DURATION_SEC}s, saved with a leading underscore for KO II sorting:`,
         ]),
-        h(
-          'ul',
-          {},
-          overLength.map((name) => h('li', {}, [name])),
-        ),
+        nameList(overLength),
       ]),
     );
   }
@@ -54,4 +62,13 @@ export function renderResultsSummary(summary: BatchSummary, outputDescription: s
   }
 
   return h('div', {}, rows);
+}
+
+/** Scrolls on its own once long, so a big batch's list doesn't bury the rest of the dialog. */
+function nameList(names: string[]): HTMLElement {
+  return h(
+    'ul',
+    { class: 'name-list', tabindex: '0' },
+    names.map((name) => h('li', {}, [name])),
+  );
 }

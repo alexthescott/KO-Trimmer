@@ -44,16 +44,16 @@ describe('TrimState', () => {
     expect(trim.range.start).toBe(500);
   });
 
-  it('clamps handles to the file and never lets them cross', () => {
+  it('clamps handles to the file and keeps at least 1 ms between them', () => {
     const trim = new TrimState(audio, DEFAULT_SETTINGS);
     trim.moveHandle('start', -50);
     expect(trim.range.start).toBe(0);
     trim.moveHandle('end', 1e9);
     expect(trim.range.end).toBe(24000);
     trim.moveHandle('start', 30000);
-    expect(trim.range).toEqual({ start: 23999, end: 24000 });
+    expect(trim.range).toEqual({ start: 23992, end: 24000 }); // 1 ms at 8 kHz
     trim.moveHandle('end', 0);
-    expect(trim.range).toEqual({ start: 23999, end: 24000 });
+    expect(trim.range).toEqual({ start: 23992, end: 24000 });
     trim.moveHandle('start', 10.6);
     expect(trim.range.start).toBe(11);
   });

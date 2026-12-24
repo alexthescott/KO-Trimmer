@@ -70,3 +70,16 @@ export function writeKit(root: string): string {
   }
   return join(root, 'kit');
 }
+
+/** A folder of `count` short WAVs with long paths, one silent (long warning) and one corrupt. Returns its path. */
+export function writeLargeKit(root: string, count: number): string {
+  const dir = join(root, '#a long club folder name', 'percs');
+  mkdirSync(dir, { recursive: true });
+  const tone = encodeWav([paddedTone(44100, 0.1, 0.1)], 44100);
+  const silent = encodeWav([new Float32Array(8820)], 44100);
+  for (let i = 0; i < count; i++) {
+    const bytes = i === 5 ? silent : i === 8 ? new Uint8Array(100) : tone;
+    writeFileSync(join(dir, `sample ${String(i).padStart(4, '0')}.wav`), bytes);
+  }
+  return join(root, '#a long club folder name');
+}

@@ -9,6 +9,8 @@ export interface EstimateListener {
   /** An estimate is scheduled or running. */
   onPending(): void;
   onFile(id: string, estimate: FileEstimate): void;
+  /** The file couldn't be decoded, so it has no estimate and will fail to process. */
+  onUnreadable(id: string): void;
   /** Running total, then the final one. */
   onTotal(estimate: BatchEstimate): void;
 }
@@ -61,6 +63,7 @@ export class EstimateScheduler {
       settings,
       (id, estimate) => listener.onFile(id, estimate),
       (progress) => listener.onTotal(progress),
+      (id) => listener.onUnreadable(id),
     );
     if (result) listener.onTotal(result);
   }

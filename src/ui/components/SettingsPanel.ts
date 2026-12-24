@@ -2,7 +2,7 @@ import { h } from '../dom';
 import { appState } from '../../app/state';
 import { appEvents } from '../../app/events';
 import { BITRATE_OPTIONS, WAV_SAMPLE_RATE_OPTIONS } from '../../audio/formats';
-import { SETTINGS_RANGES } from '../../settings/defaults';
+import { DEFAULT_SETTINGS, SETTINGS_RANGES } from '../../settings/defaults';
 import { canOverwrite } from '../../fs/overwriteWriter';
 import { isFileSystemAccessSupported } from '../../fs/capabilities';
 import type { BitrateKbps } from '../../app/types';
@@ -14,15 +14,18 @@ export class SettingsPanel {
   element: HTMLElement;
   private overwriteRow: HTMLElement;
   private presetSelect?: HTMLSelectElement;
+  private resetButton: HTMLButtonElement;
   private unsubscribe: () => void;
 
   constructor() {
     this.element = h('div', { class: 'panel' });
     this.overwriteRow = renderOverwriteRow();
+    this.resetButton = h('button', { onclick: () => this.resetToDefaults() }, ['Reset settings']);
     this.render();
     // Any individual change can make the settings match a preset, or stop matching one.
     this.unsubscribe = appEvents.on('settings-changed', ({ settings }) => {
       if (this.presetSelect) this.presetSelect.value = matchingPreset(settings)?.id ?? '';
+      this.updateResetButton();
     });
   }
 
@@ -35,6 +38,18 @@ export class SettingsPanel {
     const row = renderOverwriteRow();
     this.overwriteRow.replaceWith(row);
     this.overwriteRow = row;
+  }
+
+  private resetToDefaults(): void {
+    appState.updateSettings(DEFAULT_SETTINGS);
+    this.overwriteRow = renderOverwriteRow();
+    this.render();
+    this.presetSelect?.focus(); // the reset button just disabled itself
+  }
+
+  private updateResetButton(): void {
+    const keys = Object.keys(DEFAULT_SETTINGS) as Array<keyof typeof DEFAULT_SETTINGS>;
+    this.resetButton.disabled = keys.every((key) => appState.settings[key] === DEFAULT_SETTINGS[key]);
   }
 
   private render(): void {
@@ -121,7 +136,13 @@ export class SettingsPanel {
     );
 
     preset.classList.add('preset-field');
-    this.element.replaceChildren(h('h2', {}, ['Settings']), preset, el, checkboxes);
+    this.updateResetButton();
+    this.element.replaceChildren(
+      h('div', { class: 'panel-header' }, [h('h2', {}, ['Settings']), this.resetButton]),
+      preset,
+      el,
+      checkboxes,
+    );
   }
 }
 
@@ -151,9 +172,14 @@ function numberInput(
     step: range.step,
     value: String(value),
   });
+  let current = value;
   input.addEventListener('change', () => {
-    const v = Math.min(range.max, Math.max(range.min, Number(input.value)));
-    onChange(v);
+    // Show what is actually used: whole numbers in range, or the last good value if it isn't a number.
+    if (Number.isFinite(input.valueAsNumber)) {
+      current = Math.min(range.max, Math.max(range.min, Math.round(input.valueAsNumber)));
+    }
+    input.value = String(current);
+    onChange(current);
   });
   return input;
 }

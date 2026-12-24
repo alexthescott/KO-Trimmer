@@ -31,6 +31,9 @@ const HANDLE_HIT_PX = 8;
 const HANDLE_HIT_TOUCH_PX = 22;
 const ZOOM_IN_FACTOR = 0.8;
 const ZOOM_OUT_FACTOR = 1.25;
+const ZOOM_BUTTON_FACTOR = 2;
+/** Fingers closer than this zoom wildly for a tiny movement. */
+const MIN_PINCH_PX = 24;
 const NO_FILE_TEXT = 'Add samples to see their waveforms and trim points.';
 /** Shift-nudges move this many times further than a plain nudge (one screen pixel). */
 const COARSE_NUDGE = 10;
@@ -62,6 +65,8 @@ export class WaveformEditor {
   private preview: PreviewRenderer;
 
   private drag?: TrimHandle;
+  /** Pointers currently down on the waveform, by id: one pans or moves a handle, two pinch-zoom. */
+  private pointers = new Map<number, { x: number; y: number }>();
   /** A tap on a handle, or a scroll that starts on one, must not turn auto trim into a manual one. */
   private dragMoved = false;
   /** Pointer-to-handle distance at grab time (CSS px), kept so the handle doesn't jump to the finger. */
@@ -131,8 +136,17 @@ export class WaveformEditor {
         this.playOriginalButton,
         this.playProcessedButton,
         this.resetTrimButton,
+        h('span', { class: 'zoom-buttons' }, [
+          h('button', { 'aria-label': 'Zoom out', onclick: () => this.zoomAtHandle(ZOOM_BUTTON_FACTOR) }, ['−']),
+          h('button', { 'aria-label': 'Zoom in', onclick: () => this.zoomAtHandle(1 / ZOOM_BUTTON_FACTOR) }, ['+']),
+        ]),
         h('small', { class: 'muted' }, [
-          'Drag a handle to trim, or double-click it to reset. Scroll to zoom, Shift-scroll to pan. Space plays. With the waveform focused, [ and ] pick a handle and ← → move it.',
+          h('span', { class: 'fine-pointer' }, [
+            'Drag a handle to trim, or double-click it to reset. Scroll to zoom, drag the waveform to pan. Space plays. With the waveform focused, [ and ] pick a handle and ← → move it.',
+          ]),
+          h('span', { class: 'coarse-pointer' }, [
+            'Drag a handle to trim. Pinch or use − and + to zoom in, then drag the waveform sideways to pan.',
+          ]),
         ]),
       ]),
     ]);
@@ -216,6 +230,7 @@ export class WaveformEditor {
       trim: new TrimState(audio, appState.settings, file.manualTrim),
       container: outputContainerFor(extensionOf(file.name)),
     };
+    this.pointers.clear();
     this.viewport.reset(this.loaded.trim.frames, audio.sampleRate);
 
     this.placeholderEl.style.display = 'none';
@@ -368,7 +383,14 @@ export class WaveformEditor {
     const canvas = this.originalCanvas;
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (!this.loaded) return;
+      if (!this.loaded || e.button !== 0) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      canvas.setPointerCapture(e.pointerId);
+      if (this.pointers.size > 1) {
+        // A second finger means zoom, so the first one's handle stays where it got to.
+        this.finishDrag();
+        return;
+      }
       this.drag = this.hitTestHandle(e.clientX, e.pointerType === 'touch' ? HANDLE_HIT_TOUCH_PX : HANDLE_HIT_PX);
       this.dragMoved = false;
       if (this.drag) {
@@ -376,14 +398,14 @@ export class WaveformEditor {
         const rect = canvas.getBoundingClientRect();
         const handleX = this.viewport.proportionOf(this.loaded.trim.range[this.drag]) * rect.width;
         this.dragOffsetPx = e.clientX - rect.left - handleX;
-        canvas.setPointerCapture(e.pointerId);
       }
     });
 
     canvas.addEventListener('pointermove', (e) => {
       if (!this.loaded) return;
       if (!this.drag) {
-        canvas.style.cursor = this.hitTestHandle(e.clientX) ? 'ew-resize' : 'default';
+        if (this.pointers.has(e.pointerId)) this.panOrPinch(e);
+        else canvas.style.cursor = this.hitTestHandle(e.clientX) ? 'ew-resize' : 'default';
         return;
       }
       this.dragMoved = true;
@@ -396,10 +418,9 @@ export class WaveformEditor {
     });
 
     const endDrag = (e: PointerEvent) => {
-      if (!this.drag) return;
-      this.drag = undefined;
+      this.pointers.delete(e.pointerId);
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-      if (this.dragMoved) this.commitManualTrim();
+      this.finishDrag();
     };
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
@@ -418,6 +439,31 @@ export class WaveformEditor {
     canvas.addEventListener('keydown', (e) => this.handleKeyDown(e));
     canvas.addEventListener('focus', () => this.draw());
     canvas.addEventListener('blur', () => this.draw());
+  }
+
+  private finishDrag(): void {
+    if (!this.drag) return;
+    this.drag = undefined;
+    if (this.dragMoved) this.commitManualTrim();
+  }
+
+  /** Follows one pointer to pan, or two to zoom around their midpoint and pan with it. */
+  private panOrPinch(e: PointerEvent): void {
+    const width = Math.max(1, this.originalCanvas.getBoundingClientRect().width);
+    const before = pinchShape([...this.pointers.values()]);
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const after = pinchShape([...this.pointers.values()]);
+    this.viewport.shift((before.x - after.x) / width);
+    if (this.pointers.size > 1) this.viewport.zoom(this.pointerProportion(after.x), before.spread / after.spread);
+    this.draw();
+  }
+
+  /** Zooms around the active trim handle, or the middle of the view when that's off-screen. */
+  private zoomAtHandle(factor: number): void {
+    if (!this.loaded) return;
+    const at = this.viewport.proportionOf(this.loaded.trim.range[this.activeHandle]);
+    this.viewport.zoom(at >= 0 && at <= 1 ? at : 0.5, factor);
+    this.draw();
   }
 
   /** Keyboard trim: [ / ] pick a handle, arrows nudge it by one screen pixel of the current zoom, R reverts. */
@@ -500,4 +546,10 @@ export class WaveformEditor {
     });
     return top && bottom;
   }
+}
+
+/** Midpoint of the pointers, and the distance between the first two (floored, and constant for one). */
+function pinchShape(points: Array<{ x: number; y: number }>): { x: number; spread: number } {
+  const [a, b = a] = points;
+  return { x: (a.x + b.x) / 2, spread: Math.max(MIN_PINCH_PX, Math.hypot(a.x - b.x, a.y - b.y)) };
 }
